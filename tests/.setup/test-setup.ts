@@ -10,7 +10,7 @@ import {
   MultiDomainsPage,
   OfficeOpeningHoursPage,
   SessionLengthPage,
-  SkmConfigurationPage,
+  UsersPage,
 } from '@page-objects/settings';
 import { WidgetPage } from '@page-objects/widget';
 import { ACTION_TIMEOUT } from '@utils/constants';
@@ -41,13 +41,13 @@ export const test = base.extend<AdminFixtures & CustomerFixtures>({
   historyPage: async ({ page }, use) => use(new HistoryPage(page)),
   servicesOverviewPage: async ({ page }, use) => use(new ServicesOverviewPage(page)),
   newServicePage: async ({ page }, use) => use(new NewServicePage(page)),
+  usersPage: async ({ page }, use) => use(new UsersPage(page)),
   chatAnalysisPage: async ({ page }, use) => use(new ChatAnalysisPage(page)),
   officeOpeningHoursPage: async ({ page }, use) => use(new OfficeOpeningHoursPage(page)),
   sessionLengthPage: async ({ page }, use) => use(new SessionLengthPage(page)),
   deleteConversationsPage: async ({ page }, use) => use(new DeleteConversationsPage(page)),
   anonymizerPage: async ({ page }, use) => use(new AnonymizerPage(page)),
   multiDomainsPage: async ({ page }, use) => use(new MultiDomainsPage(page)),
-  skmConfigurationPage: async ({ page }, use) => use(new SkmConfigurationPage(page)),
   customerPage: async ({ browser }, use) => {
     const context = await browser.newContext();
 

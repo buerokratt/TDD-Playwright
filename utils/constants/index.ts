@@ -9,4 +9,5 @@ export * from './paths';
 export * from './session-length';
 export * from './skm-configuration';
 export * from './timeouts';
+export * from './users';
 export * from './widget';

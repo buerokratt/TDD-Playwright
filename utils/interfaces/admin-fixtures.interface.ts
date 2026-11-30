@@ -8,7 +8,7 @@ import type {
   MultiDomainsPage,
   OfficeOpeningHoursPage,
   SessionLengthPage,
-  SkmConfigurationPage,
+  UsersPage,
 } from '@page-objects/settings';
 
 export interface AdminFixtures {
@@ -20,11 +20,11 @@ export interface AdminFixtures {
   readonly historyPage: HistoryPage;
   readonly servicesOverviewPage: ServicesOverviewPage;
   readonly newServicePage: NewServicePage;
+  readonly usersPage: UsersPage;
   readonly chatAnalysisPage: ChatAnalysisPage;
   readonly officeOpeningHoursPage: OfficeOpeningHoursPage;
   readonly sessionLengthPage: SessionLengthPage;
   readonly deleteConversationsPage: DeleteConversationsPage;
   readonly anonymizerPage: AnonymizerPage;
   readonly multiDomainsPage: MultiDomainsPage;
-  readonly skmConfigurationPage: SkmConfigurationPage;
 }
