@@ -8,8 +8,8 @@ import {
   skmSettingsRestore,
   withoutSkmCredentialFlags,
 } from '@utils/helpers';
-import { SkmDomainSnapshot } from '@utils/interfaces';
-import { createSkmIndexName, nextSkmFoundDocuments, nextSkmStrictness } from '@utils/test-data';
+import { SkmAgentSettings, SkmDomainSnapshot } from '@utils/interfaces';
+import { createSkmAgentName } from '@utils/test-data';
 
 test.describe('[administration] [functional] SKM settings are saved and read back', () => {
   let targetSnapshot: SkmDomainSnapshot | undefined;
@@ -17,104 +17,43 @@ test.describe('[administration] [functional] SKM settings are saved and read bac
   test.afterEach(skmSettingsRestore(() => targetSnapshot));
 
   test(
-    'The saved retrieval settings are confirmed and come back after the page is reopened',
+    'The saved agent settings are confirmed and come back after the page is reopened',
     { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/197/' } },
     async ({ page, skmConfigurationPage }) => {
       await skmConfigurationPage.open();
 
-      const domains = await readEverySkmDomain(page, skmConfigurationPage);
-      const targetIndex = domains.findIndex(({ settings }) => hasNoSkmCredentials(settings));
-
-      test.skip(targetIndex === -1, 'Every domain holds a client ID or secret that saving could erase');
-
-      const target = domains[targetIndex];
-      const changes = {
-        range: nextSkmStrictness(target.settings.range),
-        documents: nextSkmFoundDocuments(target.settings.documents),
-        indexName: createSkmIndexName(),
+      const domainId = await skmConfigurationPage.selectDomainTab(0);
+      const current = await readSkmSettings(page, domainId);
+      const changes: SkmAgentSettings = {
+        agentName: createSkmAgentName(),
+        agentType: current.azureAgentType,
+        maxOutputTokens: String(Number(current.azureAgenticMaxOutputTokens) + 1),
+        includeEndUserUrl: current.azureAgenticUseStructuredInputs !== 'true',
       };
 
-      await test.step("The target domain's current settings are saved to be restored later", async () => {
-        targetSnapshot = target;
+      await test.step("The domain's current settings are saved to be restored later", async () => {
+        targetSnapshot = { domainId, settings: current };
       });
 
-      await test.step('Strictness, found documents and index are changed and the save is confirmed', async () => {
-        await skmConfigurationPage.selectDomainTab(targetIndex);
-        await skmConfigurationPage.applyRetrievalSettings(changes);
+      await test.step('Agent name, maximum output tokens and the end-user URL toggle are changed and the save is confirmed', async () => {
+        await skmConfigurationPage.applyAgentSettings(changes);
         await skmConfigurationPage.saveSettings();
         await skmConfigurationPage.assertSaveWasConfirmed();
       });
 
       await test.step('The domain comes back with the saved values after the page is reopened', async () => {
         await skmConfigurationPage.open();
-        await skmConfigurationPage.selectDomainTab(targetIndex);
-        await skmConfigurationPage.assertRetrievalSettingsStored(changes);
-      });
-    },
-  );
-});
-
-test.describe('[administration] [functional] SKM values outside their range are refused and nothing is stored', () => {
-  let targetSnapshot: SkmDomainSnapshot | undefined;
-
-  test.afterEach(skmSettingsRestore(() => targetSnapshot));
-
-  test(
-    'Every invalid value is named in a notification and the domain keeps the settings it ran on',
-    { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/198/' } },
-    async ({ page, skmConfigurationPage }) => {
-      await skmConfigurationPage.open();
-
-      const domains = await readEverySkmDomain(page, skmConfigurationPage);
-      const targetIndex = domains.findIndex(({ settings }) => hasNoSkmCredentials(settings));
-
-      test.skip(targetIndex === -1, 'Every domain holds a client ID or secret that a save let through could erase');
-
-      const target = domains[targetIndex];
-
-      await test.step("The target domain's current settings are saved to be restored later", async () => {
-        targetSnapshot = target;
+        await skmConfigurationPage.selectDomainTab(0);
+        await skmConfigurationPage.assertAgentSettingsStored(changes);
       });
 
-      await skmConfigurationPage.selectDomainTab(targetIndex);
-      await skmConfigurationPage.setAgenticRetrieval(false);
+      await test.step('The client ID and secret the domain held are kept by the save', async () => {
+        const stored = await readSkmSettings(page, domainId);
 
-      await test.step('A strictness outside 1-5 is refused with its range', async () => {
-        await skmConfigurationPage.fillStrictness('6');
-        await skmConfigurationPage.saveSettings();
-
-        await skmConfigurationPage.assertSaveWasRejected('Range must be between 1 and 5');
-      });
-
-      await test.step('A found documents value outside 1-20 is refused with its range', async () => {
-        await skmConfigurationPage.fillStrictness(target.settings.range);
-        await skmConfigurationPage.fillFoundDocuments('21');
-        await skmConfigurationPage.saveSettings();
-
-        await skmConfigurationPage.assertSaveWasRejected('Documents must be between 1 and 20');
-      });
-
-      await test.step('An empty system instruction is refused as empty', async () => {
-        await skmConfigurationPage.fillFoundDocuments(target.settings.documents);
-        await skmConfigurationPage.clearSystemInstruction();
-        await skmConfigurationPage.saveSettings();
-
-        await skmConfigurationPage.assertSaveWasRejected("System message can't be empty");
-      });
-
-      await test.step('A maximum number of tokens outside 1-2000 is refused with its range', async () => {
-        await skmConfigurationPage.fillSystemInstruction(target.settings.systemMessage);
-        await skmConfigurationPage.fillMaxTokens('2001');
-        await skmConfigurationPage.saveSettings();
-
-        await skmConfigurationPage.assertSaveWasRejected('Maxmimum number of tokens must be between 1 and 2000');
-      });
-
-      await test.step('The settings the domain held survive the refused saves', async () => {
         expect(
-          await readSkmSettings(page, target.domainId),
-          'A refused save still changed the stored settings',
-        ).toEqual(target.settings);
+          [stored.azureClientIdIsSet, stored.azureClientSecretIsSet],
+          'Saving with the credential fields left blank changed the saved client ID or secret',
+        ).toEqual([current.azureClientIdIsSet, current.azureClientSecretIsSet]);
       });
     },
   );
@@ -151,8 +90,7 @@ test.describe('[administration] [functional] SKM settings are copied from one do
       await test.step('The target domain is given settings the source does not have', async () => {
         await saveSkmSettings(page, target.domainId, {
           ...target.settings,
-          range: nextSkmStrictness(sourceSettings.range),
-          indexName: createSkmIndexName(),
+          azureAgentName: createSkmAgentName(),
         });
 
         expect(

@@ -1,18 +1,9 @@
 import { Locator, Page, Response, expect } from '@playwright/test';
 
 import { CopyToDomainModal } from '@page-objects/common';
-import {
-  ACTION_TIMEOUT,
-  SKM_AGENTIC_FIELDS,
-  SKM_CONFIG_PATH,
-  SKM_NUMBER_FIELDS,
-  SKM_RETRIEVAL_FIELDS,
-  SKM_SEARCH_TYPES,
-  SKM_TRANSFER_PATH,
-  SkmField,
-} from '@utils/constants';
+import { ACTION_TIMEOUT, SKM_CONFIG_PATH, SKM_FIELDS, SKM_TRANSFER_PATH } from '@utils/constants';
 import { URLS } from '@utils/env';
-import { RouteReadyOptions, SkmRetrievalSettings } from '@utils/interfaces';
+import { RouteReadyOptions, SkmAgentSettings } from '@utils/interfaces';
 import { waitForSkmConfigurationReady } from '@utils/waits';
 
 export class SkmConfigurationPage {
@@ -26,14 +17,11 @@ export class SkmConfigurationPage {
   private readonly buttonCopyToDomain: Locator;
   private readonly copyToDomain: CopyToDomainModal;
 
-  private readonly switchAgenticRetrieval: Locator;
-  private readonly triggerSearchType: Locator;
-  private readonly optionsSearchType: Locator;
-
   private readonly inputClientId: Locator;
   private readonly inputClientSecret: Locator;
   private readonly noteClientIdSaved: Locator;
   private readonly noteClientSecretSaved: Locator;
+  private readonly switchEndUserUrl: Locator;
 
   private readonly buttonSave: Locator;
   private readonly toastList: Locator;
@@ -53,10 +41,6 @@ export class SkmConfigurationPage {
       transferPath: SKM_TRANSFER_PATH,
     });
 
-    this.switchAgenticRetrieval = this.field('Use agentic retrieval');
-    this.triggerSearchType = this.page.getByRole('combobox', { name: 'Search Type', exact: true });
-    this.optionsSearchType = this.page.getByRole('listbox', { name: 'Search Type', exact: true }).getByRole('option');
-
     this.inputClientId = this.field('Client ID');
     this.inputClientSecret = this.field('Client secret');
     this.noteClientIdSaved = this.page.getByText(
@@ -67,6 +51,7 @@ export class SkmConfigurationPage {
       'A secret is already saved for this domain. Leave blank to keep it unchanged.',
       { exact: true },
     );
+    this.switchEndUserUrl = this.field('Include current end-user URL as context in each request');
 
     this.buttonSave = this.page.getByRole('button', { name: 'Save', exact: true });
     this.toastList = this.page.locator('ol.toast__list');
@@ -145,97 +130,51 @@ export class SkmConfigurationPage {
     );
   }
 
-  async assertSaveWasRejected(message: string, { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(this.toastList, `Saving raised no notification reading "${message}"`).toContainText(message, {
-      timeout,
-    });
-  }
-
   async assertControlsAreShown(): Promise<void> {
     await this.copyToDomain.assertIsOffered();
-    await expect(this.switchAgenticRetrieval, 'The settings offer no toggle for agentic retrieval').toBeVisible();
-    await this.assertTooltipIsOffered('Use agentic retrieval');
     await expect(this.buttonSave, 'The page offers no way to save the SKM settings').toBeVisible();
   }
 
-  async setAgenticRetrieval(on: boolean): Promise<void> {
-    await expect(async () => {
-      if ((await this.isAgenticRetrievalOn()) !== on) {
-        await this.switchAgenticRetrieval.click();
-      }
-
-      expect(
-        await this.isAgenticRetrievalOn(),
-        'The agentic retrieval toggle kept the state it was clicked out of',
-      ).toBe(on);
-    }).toPass({ timeout: ACTION_TIMEOUT });
-  }
-
-  async applyRetrievalSettings(settings: SkmRetrievalSettings): Promise<void> {
-    await this.setAgenticRetrieval(false);
-    await this.fillStrictness(settings.range);
-    await this.fillFoundDocuments(settings.documents);
-    await this.field('Index').fill(settings.indexName);
-  }
-
-  async fillStrictness(value: string): Promise<void> {
-    await this.field('Strictness').fill(value);
-  }
-
-  async fillFoundDocuments(value: string): Promise<void> {
-    await this.field('Found Documents').fill(value);
-  }
-
-  async fillSystemInstruction(value: string): Promise<void> {
-    await this.field('System Instruction').fill(value);
-  }
-
-  async clearSystemInstruction(): Promise<void> {
-    const textarea = this.field('System Instruction');
-
-    await textarea.click();
-    await this.page.keyboard.press('ControlOrMeta+A');
-    await this.page.keyboard.press('Delete');
-    await expect(textarea, 'The system instruction kept its text after being cleared').toHaveValue('');
-  }
-
-  async fillMaxTokens(value: string): Promise<void> {
-    await this.field('Maximum Number Of Tokens').fill(value);
+  async applyAgentSettings(settings: SkmAgentSettings): Promise<void> {
+    await this.field('Agent name').fill(settings.agentName);
+    await this.field('Agent type').fill(settings.agentType);
+    await this.field('Maximum output tokens').fill(settings.maxOutputTokens);
+    await this.setEndUserUrl(settings.includeEndUserUrl);
   }
 
   async saveSettings(): Promise<void> {
     await this.buttonSave.click();
   }
 
-  async assertRetrievalSettingsStored(settings: SkmRetrievalSettings): Promise<void> {
-    await expect(this.field('Strictness'), 'Strictness came back with a value other than the one saved').toHaveValue(
-      settings.range,
+  async assertAgentSettingsStored(settings: SkmAgentSettings): Promise<void> {
+    await expect(this.field('Agent name'), 'Agent name came back with a value other than the one saved').toHaveValue(
+      settings.agentName,
+    );
+    await expect(this.field('Agent type'), 'Agent type came back with a value other than the one saved').toHaveValue(
+      settings.agentType,
     );
     await expect(
-      this.field('Found Documents'),
-      'Found documents came back with a value other than the one saved',
-    ).toHaveValue(settings.documents);
-    await expect(this.field('Index'), 'Index came back with a value other than the one saved').toHaveValue(
-      settings.indexName,
+      this.field('Maximum output tokens'),
+      'Maximum output tokens came back with a value other than the one saved',
+    ).toHaveValue(settings.maxOutputTokens);
+    expect(await this.isEndUserUrlOn(), 'The end-user URL toggle came back in a state other than the one saved').toBe(
+      settings.includeEndUserUrl,
     );
   }
 
-  async assertRetrievalFieldsAreShown(): Promise<void> {
-    await this.assertFieldsAreShown(SKM_RETRIEVAL_FIELDS, SKM_AGENTIC_FIELDS);
-  }
+  async assertFieldsAreShown(): Promise<void> {
+    for (const label of SKM_FIELDS) {
+      await expect(this.field(label), `The settings show no "${label}" field`).toBeVisible();
 
-  async assertAgenticFieldsAreShown(): Promise<void> {
-    await this.assertFieldsAreShown(SKM_AGENTIC_FIELDS, SKM_RETRIEVAL_FIELDS);
-  }
+      if (label === 'Maximum output tokens') {
+        await expect(this.field(label), `The "${label}" field takes more than numbers`).toHaveAttribute(
+          'type',
+          'number',
+        );
+      }
 
-  async assertSearchTypesAreOffered(): Promise<void> {
-    await this.triggerSearchType.click();
-    await expect(this.optionsSearchType, 'The search type dropdown offers a different set of options').toHaveText([
-      ...SKM_SEARCH_TYPES,
-    ]);
-
-    await this.page.keyboard.press('Escape');
-    await expect(this.optionsSearchType, 'The search type dropdown stayed open').toHaveCount(0);
+      await this.assertTooltipIsOffered(label);
+    }
   }
 
   async assertCredentialsAreMasked(): Promise<void> {
@@ -253,23 +192,14 @@ export class SkmConfigurationPage {
     );
   }
 
-  private async assertFieldsAreShown(shown: readonly SkmField[], hidden: readonly SkmField[]): Promise<void> {
-    for (const label of shown) {
-      await expect(this.field(label), `The settings show no "${label}" field`).toBeVisible();
-
-      if (SKM_NUMBER_FIELDS.includes(label)) {
-        await expect(this.field(label), `The "${label}" field takes more than numbers`).toHaveAttribute(
-          'type',
-          'number',
-        );
+  private async setEndUserUrl(on: boolean): Promise<void> {
+    await expect(async () => {
+      if ((await this.isEndUserUrlOn()) !== on) {
+        await this.switchEndUserUrl.click();
       }
 
-      await this.assertTooltipIsOffered(label);
-    }
-
-    for (const label of hidden) {
-      await expect(this.field(label), `The "${label}" field stayed on in the other retrieval mode`).toBeHidden();
-    }
+      expect(await this.isEndUserUrlOn(), 'The end-user URL toggle kept the state it was clicked out of').toBe(on);
+    }).toPass({ timeout: ACTION_TIMEOUT });
   }
 
   private async assertCredentialIsMasked(
@@ -302,8 +232,8 @@ export class SkmConfigurationPage {
     await expect(this.tooltip, `The tooltip of the "${label}" field never closed`).toBeHidden();
   }
 
-  private async isAgenticRetrievalOn(): Promise<boolean> {
-    return (await this.switchAgenticRetrieval.getAttribute('aria-checked')) === 'true';
+  private async isEndUserUrlOn(): Promise<boolean> {
+    return (await this.switchEndUserUrl.getAttribute('aria-checked')) === 'true';
   }
 
   private settingsLoaded({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<Response> {

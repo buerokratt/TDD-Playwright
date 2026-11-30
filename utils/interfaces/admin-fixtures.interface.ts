@@ -8,6 +8,7 @@ import type {
   MultiDomainsPage,
   OfficeOpeningHoursPage,
   SessionLengthPage,
+  SkmConfigurationPage,
   UsersPage,
 } from '@page-objects/settings';
 
@@ -27,4 +28,5 @@ export interface AdminFixtures {
   readonly deleteConversationsPage: DeleteConversationsPage;
   readonly anonymizerPage: AnonymizerPage;
   readonly multiDomainsPage: MultiDomainsPage;
+  readonly skmConfigurationPage: SkmConfigurationPage;
 }
