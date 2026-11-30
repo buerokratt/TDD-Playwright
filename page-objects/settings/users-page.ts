@@ -192,12 +192,8 @@ export class UsersPage {
     ).toBe(1);
   }
 
-  async readPageSize(): Promise<string> {
-    return this.selectPageSize.inputValue();
-  }
-
   async assertPagingOfferedWhenListOverflows(): Promise<void> {
-    const pageSize = Number(await this.readPageSize());
+    const pageSize = Number(await this.selectPageSize.inputValue());
     const rows = await this.usersTable.getRows().count();
 
     if (rows < pageSize) {
