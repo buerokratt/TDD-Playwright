@@ -98,9 +98,11 @@ export class ChatAnalysisPage {
 
     const domainId = new URL((await settingsLoaded).url()).searchParams.get('domain');
 
-    expect(domainId, 'The page requested settings without a domain id').toBeTruthy();
+    if (!domainId) {
+      throw new Error('The page requested settings without a domain id');
+    }
 
-    return domainId as string;
+    return domainId;
   }
 
   async assertCopyToDomainIsOffered(): Promise<void> {
@@ -225,8 +227,8 @@ export class ChatAnalysisPage {
     return { enabled: (await this.switchChatAnalysis.getAttribute('data-state')) === 'checked', labels };
   }
 
-  async copySettingsTo(domainName: string, options: RouteReadyOptions = {}): Promise<void> {
-    await this.copyToDomain.copyTo(domainName, options);
+  async copySettingsTo(domainName: string): Promise<void> {
+    await this.copyToDomain.copyTo(domainName);
   }
 
   async assertLabelIsNotListed(title: string, label: string): Promise<void> {

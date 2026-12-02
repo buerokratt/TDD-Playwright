@@ -3,7 +3,7 @@ import { Locator, Page, Response, expect } from '@playwright/test';
 import { CopyToDomainModal } from '@page-objects/common';
 import { ACTION_TIMEOUT, SKM_CONFIG_PATH, SKM_FIELDS, SKM_TRANSFER_PATH } from '@utils/constants';
 import { URLS } from '@utils/env';
-import { RouteReadyOptions, SkmAgentSettings } from '@utils/interfaces';
+import { RouteReadyOptions, SkmFormSettings } from '@utils/interfaces';
 import { waitForSkmConfigurationReady } from '@utils/waits';
 
 export class SkmConfigurationPage {
@@ -17,11 +17,8 @@ export class SkmConfigurationPage {
   private readonly buttonCopyToDomain: Locator;
   private readonly copyToDomain: CopyToDomainModal;
 
-  private readonly inputClientId: Locator;
-  private readonly inputClientSecret: Locator;
   private readonly noteClientIdSaved: Locator;
   private readonly noteClientSecretSaved: Locator;
-  private readonly switchEndUserUrl: Locator;
 
   private readonly buttonSave: Locator;
   private readonly toastList: Locator;
@@ -41,8 +38,6 @@ export class SkmConfigurationPage {
       transferPath: SKM_TRANSFER_PATH,
     });
 
-    this.inputClientId = this.field('Client ID');
-    this.inputClientSecret = this.field('Client secret');
     this.noteClientIdSaved = this.page.getByText(
       'A client ID is already saved for this domain. Leave blank to keep it unchanged.',
       { exact: true },
@@ -51,7 +46,6 @@ export class SkmConfigurationPage {
       'A secret is already saved for this domain. Leave blank to keep it unchanged.',
       { exact: true },
     );
-    this.switchEndUserUrl = this.field('Include current end-user URL as context in each request');
 
     this.buttonSave = this.page.getByRole('button', { name: 'Save', exact: true });
     this.toastList = this.page.locator('ol.toast__list');
@@ -67,15 +61,12 @@ export class SkmConfigurationPage {
 
     await this.page.goto(URLS.admin + 'chat/skm-configuration');
     await this.waitForReady();
-
-    const response = await settingsLoaded;
-
-    expect(response.ok(), `The back office would not read the SKM settings (${response.status()})`).toBeTruthy();
+    await settingsLoaded;
   }
 
-  async assertHeaderIsShown(): Promise<void> {
-    await expect(this.headingSkmConfiguration, 'The page never rendered its SKM Configuration heading').toBeVisible();
-    await expect(this.textDescription, 'The page explains nothing about what it sets').toBeVisible();
+  async assertPageHeadingAndDescriptionAreShown(): Promise<void> {
+    await expect(this.headingSkmConfiguration, 'SKM configuration never rendered its heading').toBeVisible();
+    await expect(this.textDescription, 'SKM configuration never rendered its description').toBeVisible();
   }
 
   async assertDomainTabsAreShown(): Promise<void> {
@@ -106,11 +97,7 @@ export class SkmConfigurationPage {
       { timeout },
     );
 
-    const response = await settingsLoaded;
-
-    expect(response.ok(), `The back office would not read the SKM settings (${response.status()})`).toBeTruthy();
-
-    const domainId = new URL(response.url()).searchParams.get('domain');
+    const domainId = new URL((await settingsLoaded).url()).searchParams.get('domain');
 
     if (!domainId) {
       throw new Error('The page asked for the SKM settings without a domain id');
@@ -119,8 +106,8 @@ export class SkmConfigurationPage {
     return domainId;
   }
 
-  async copySettingsTo(domainName: string, options: RouteReadyOptions = {}): Promise<void> {
-    await this.copyToDomain.copyTo(domainName, options);
+  async copySettingsTo(domainName: string): Promise<void> {
+    await this.copyToDomain.copyTo(domainName);
   }
 
   async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
@@ -135,70 +122,73 @@ export class SkmConfigurationPage {
     await expect(this.buttonSave, 'The page offers no way to save the SKM settings').toBeVisible();
   }
 
-  async applyAgentSettings(settings: SkmAgentSettings): Promise<void> {
+  async readSettings(): Promise<SkmFormSettings> {
+    return {
+      agentName: await this.field('Agent name').inputValue(),
+      agentType: await this.field('Agent type').inputValue(),
+      maxOutputTokens: await this.field('Maximum output tokens').inputValue(),
+      includeEndUserUrl: await this.isSwitchOn(this.field('Include current end-user URL as context in each request')),
+    };
+  }
+
+  async applySettings(settings: SkmFormSettings): Promise<void> {
     await this.field('Agent name').fill(settings.agentName);
     await this.field('Agent type').fill(settings.agentType);
     await this.field('Maximum output tokens').fill(settings.maxOutputTokens);
-    await this.setEndUserUrl(settings.includeEndUserUrl);
+    await this.setSwitch(
+      this.field('Include current end-user URL as context in each request'),
+      settings.includeEndUserUrl,
+    );
   }
 
   async saveSettings(): Promise<void> {
     await this.buttonSave.click();
   }
 
-  async assertAgentSettingsStored(settings: SkmAgentSettings): Promise<void> {
-    await expect(this.field('Agent name'), 'Agent name came back with a value other than the one saved').toHaveValue(
-      settings.agentName,
-    );
-    await expect(this.field('Agent type'), 'Agent type came back with a value other than the one saved').toHaveValue(
-      settings.agentType,
-    );
-    await expect(
-      this.field('Maximum output tokens'),
-      'Maximum output tokens came back with a value other than the one saved',
-    ).toHaveValue(settings.maxOutputTokens);
-    expect(await this.isEndUserUrlOn(), 'The end-user URL toggle came back in a state other than the one saved').toBe(
-      settings.includeEndUserUrl,
-    );
+  async assertSettingsStored(expected: SkmFormSettings): Promise<void> {
+    await expect(async () => {
+      expect(await this.readSettings(), 'The page came back holding settings other than the ones saved').toEqual(
+        expected,
+      );
+    }).toPass({ timeout: ACTION_TIMEOUT });
   }
 
   async assertFieldsAreShown(): Promise<void> {
     for (const label of SKM_FIELDS) {
       await expect(this.field(label), `The settings show no "${label}" field`).toBeVisible();
-
-      if (label === 'Maximum output tokens') {
-        await expect(this.field(label), `The "${label}" field takes more than numbers`).toHaveAttribute(
-          'type',
-          'number',
-        );
-      }
-
       await this.assertTooltipIsOffered(label);
     }
   }
 
+  async assertMaxOutputTokensAreNumeric(): Promise<void> {
+    await expect(
+      this.field('Maximum output tokens'),
+      'The "Maximum output tokens" field takes more than numbers',
+    ).toHaveAttribute('type', 'number');
+  }
+
   async assertCredentialsAreMasked(): Promise<void> {
     await this.assertCredentialIsMasked(
-      this.inputClientId,
+      this.field('Client ID'),
       '•••••••• (client ID is set)',
       this.noteClientIdSaved,
       'client ID',
     );
     await this.assertCredentialIsMasked(
-      this.inputClientSecret,
+      this.field('Client secret'),
       '•••••••• (secret is set)',
       this.noteClientSecretSaved,
       'client secret',
     );
   }
 
-  private async setEndUserUrl(on: boolean): Promise<void> {
+  private async setSwitch(toggle: Locator, on: boolean): Promise<void> {
     await expect(async () => {
-      if ((await this.isEndUserUrlOn()) !== on) {
-        await this.switchEndUserUrl.click();
+      if ((await this.isSwitchOn(toggle)) !== on) {
+        await toggle.click();
       }
 
-      expect(await this.isEndUserUrlOn(), 'The end-user URL toggle kept the state it was clicked out of').toBe(on);
+      expect(await this.isSwitchOn(toggle), 'The toggle kept the state it was clicked out of').toBe(on);
     }).toPass({ timeout: ACTION_TIMEOUT });
   }
 
@@ -209,6 +199,7 @@ export class SkmConfigurationPage {
     describedAs: string,
   ): Promise<void> {
     await expect(input, `The ${describedAs} field shows what is typed into it`).toHaveAttribute('type', 'password');
+    await expect(input, `The ${describedAs} field holds a value`).toHaveValue('');
 
     const placeholder = (await input.getAttribute('placeholder')) ?? '';
 
@@ -232,15 +223,19 @@ export class SkmConfigurationPage {
     await expect(this.tooltip, `The tooltip of the "${label}" field never closed`).toBeHidden();
   }
 
-  private async isEndUserUrlOn(): Promise<boolean> {
-    return (await this.switchEndUserUrl.getAttribute('aria-checked')) === 'true';
+  private async isSwitchOn(toggle: Locator): Promise<boolean> {
+    return (await toggle.getAttribute('aria-checked')) === 'true';
   }
 
-  private settingsLoaded({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<Response> {
-    return this.page.waitForResponse(
+  private async settingsLoaded({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<Response> {
+    const response = await this.page.waitForResponse(
       (response) => response.url().includes(SKM_CONFIG_PATH) && response.request().method() === 'GET',
       { timeout },
     );
+
+    expect(response.ok(), `The back office would not read the SKM settings (${response.status()})`).toBeTruthy();
+
+    return response;
   }
 
   private field(label: string): Locator {

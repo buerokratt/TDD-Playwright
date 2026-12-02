@@ -8,7 +8,7 @@ test.describe('[administration] [visibility] The SKM configuration page shows it
       await skmConfigurationPage.open();
 
       await test.step('The heading and the description are on the page', async () => {
-        await skmConfigurationPage.assertHeaderIsShown();
+        await skmConfigurationPage.assertPageHeadingAndDescriptionAreShown();
       });
 
       await test.step('The configured domains are offered as tabs with one of them selected', async () => {
@@ -21,6 +21,10 @@ test.describe('[administration] [visibility] The SKM configuration page shows it
 
       await test.step('The agent name, agent type, maximum output tokens, credentials and end-user URL toggle are shown, each with its tooltip', async () => {
         await skmConfigurationPage.assertFieldsAreShown();
+      });
+
+      await test.step('The maximum output tokens field takes only numbers', async () => {
+        await skmConfigurationPage.assertMaxOutputTokensAreNumeric();
       });
 
       await test.step('The client ID and the client secret are masked, and each says so when a value is already saved', async () => {

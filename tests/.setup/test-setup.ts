@@ -46,10 +46,10 @@ export const test = base.extend<AdminFixtures & CustomerFixtures>({
   chatAnalysisPage: async ({ page }, use) => use(new ChatAnalysisPage(page)),
   officeOpeningHoursPage: async ({ page }, use) => use(new OfficeOpeningHoursPage(page)),
   sessionLengthPage: async ({ page }, use) => use(new SessionLengthPage(page)),
+  skmConfigurationPage: async ({ page }, use) => use(new SkmConfigurationPage(page)),
   deleteConversationsPage: async ({ page }, use) => use(new DeleteConversationsPage(page)),
   anonymizerPage: async ({ page }, use) => use(new AnonymizerPage(page)),
   multiDomainsPage: async ({ page }, use) => use(new MultiDomainsPage(page)),
-  skmConfigurationPage: async ({ page }, use) => use(new SkmConfigurationPage(page)),
   customerPage: async ({ browser }, use) => {
     const context = await browser.newContext();
 

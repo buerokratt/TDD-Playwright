@@ -25,8 +25,8 @@ export interface AdminFixtures {
   readonly chatAnalysisPage: ChatAnalysisPage;
   readonly officeOpeningHoursPage: OfficeOpeningHoursPage;
   readonly sessionLengthPage: SessionLengthPage;
+  readonly skmConfigurationPage: SkmConfigurationPage;
   readonly deleteConversationsPage: DeleteConversationsPage;
   readonly anonymizerPage: AnonymizerPage;
   readonly multiDomainsPage: MultiDomainsPage;
-  readonly skmConfigurationPage: SkmConfigurationPage;
 }

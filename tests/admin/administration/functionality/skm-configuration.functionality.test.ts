@@ -8,43 +8,43 @@ import {
   skmSettingsRestore,
   withoutSkmCredentialFlags,
 } from '@utils/helpers';
-import { SkmAgentSettings, SkmDomainSnapshot } from '@utils/interfaces';
+import { SkmDomainSnapshot, SkmFormSettings } from '@utils/interfaces';
 import { createSkmAgentName } from '@utils/test-data';
 
-test.describe('[administration] [functional] SKM settings are saved and read back', () => {
+test.describe('[administration] [functional] SKM configuration settings are saved for the selected domain', () => {
   let targetSnapshot: SkmDomainSnapshot | undefined;
 
   test.afterEach(skmSettingsRestore(() => targetSnapshot));
 
   test(
-    'The saved agent settings are confirmed and come back after the page is reopened',
+    'The saved settings are confirmed and read back after a reload',
     { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/197/' } },
     async ({ page, skmConfigurationPage }) => {
       await skmConfigurationPage.open();
 
-      const domainId = await skmConfigurationPage.selectDomainTab(0);
-      const current = await readSkmSettings(page, domainId);
-      const changes: SkmAgentSettings = {
+      const domainId = await skmConfigurationPage.selectDomainTab();
+      const settingsBefore = await readSkmSettings(page, domainId);
+      const settings: SkmFormSettings = {
         agentName: createSkmAgentName(),
-        agentType: current.azureAgentType,
-        maxOutputTokens: String(Number(current.azureAgenticMaxOutputTokens) + 1),
-        includeEndUserUrl: current.azureAgenticUseStructuredInputs !== 'true',
+        agentType: settingsBefore.azureAgentType,
+        maxOutputTokens: String(Number(settingsBefore.azureAgenticMaxOutputTokens) + 1),
+        includeEndUserUrl: settingsBefore.azureAgenticUseStructuredInputs !== 'true',
       };
 
       await test.step("The domain's current settings are saved to be restored later", async () => {
-        targetSnapshot = { domainId, settings: current };
+        targetSnapshot = { domainId, settings: settingsBefore };
       });
 
       await test.step('Agent name, maximum output tokens and the end-user URL toggle are changed and the save is confirmed', async () => {
-        await skmConfigurationPage.applyAgentSettings(changes);
+        await skmConfigurationPage.applySettings(settings);
         await skmConfigurationPage.saveSettings();
         await skmConfigurationPage.assertSaveWasConfirmed();
       });
 
       await test.step('The domain comes back with the saved values after the page is reopened', async () => {
         await skmConfigurationPage.open();
-        await skmConfigurationPage.selectDomainTab(0);
-        await skmConfigurationPage.assertAgentSettingsStored(changes);
+        await skmConfigurationPage.selectDomainTab();
+        await skmConfigurationPage.assertSettingsStored(settings);
       });
 
       await test.step('The client ID and secret the domain held are kept by the save', async () => {
@@ -53,7 +53,33 @@ test.describe('[administration] [functional] SKM settings are saved and read bac
         expect(
           [stored.azureClientIdIsSet, stored.azureClientSecretIsSet],
           'Saving with the credential fields left blank changed the saved client ID or secret',
-        ).toEqual([current.azureClientIdIsSet, current.azureClientSecretIsSet]);
+        ).toEqual([settingsBefore.azureClientIdIsSet, settingsBefore.azureClientSecretIsSet]);
+      });
+    },
+  );
+
+  test(
+    'Saving without a change keeps the stored settings',
+    { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/197/' } },
+    async ({ page, skmConfigurationPage }) => {
+      await skmConfigurationPage.open();
+
+      const domainId = await skmConfigurationPage.selectDomainTab();
+      const settingsBefore = await skmConfigurationPage.readSettings();
+
+      await test.step("The domain's current settings are saved to be restored later", async () => {
+        targetSnapshot = { domainId, settings: await readSkmSettings(page, domainId) };
+      });
+
+      await test.step('Saving the untouched page reports the change went through', async () => {
+        await skmConfigurationPage.saveSettings();
+        await skmConfigurationPage.assertSaveWasConfirmed();
+      });
+
+      await test.step('The settings come back unchanged after a reload', async () => {
+        await skmConfigurationPage.open();
+        await skmConfigurationPage.selectDomainTab();
+        await skmConfigurationPage.assertSettingsStored(settingsBefore);
       });
     },
   );

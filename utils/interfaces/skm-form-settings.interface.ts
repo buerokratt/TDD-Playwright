@@ -1,4 +1,4 @@
-export interface SkmAgentSettings {
+export interface SkmFormSettings {
   readonly agentName: string;
   readonly agentType: string;
   readonly maxOutputTokens: string;
