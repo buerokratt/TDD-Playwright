@@ -1,6 +1,6 @@
-import { StoredSkmSettings } from './stored-skm-settings.interface';
+import { SkmFormSettings } from './skm-form-settings.interface';
 
 export interface SkmDomainSnapshot {
-  readonly domainId: string;
-  readonly settings: StoredSkmSettings;
+  readonly domainIndex: number;
+  readonly settings: SkmFormSettings;
 }

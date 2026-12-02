@@ -3,7 +3,7 @@ import { Locator, Page, Response, expect } from '@playwright/test';
 import { CopyToDomainModal } from '@page-objects/common';
 import { ACTION_TIMEOUT, SKM_CONFIG_PATH, SKM_FIELDS, SKM_TRANSFER_PATH } from '@utils/constants';
 import { URLS } from '@utils/env';
-import { RouteReadyOptions, SkmFormSettings } from '@utils/interfaces';
+import { RouteReadyOptions, SkmFormSettings, SkmSavedCredentials, StoredSkmSettings } from '@utils/interfaces';
 import { waitForSkmConfigurationReady } from '@utils/waits';
 
 export class SkmConfigurationPage {
@@ -84,7 +84,7 @@ export class SkmConfigurationPage {
     return (await this.domainTabs.nth(index).innerText()).trim();
   }
 
-  async selectDomainTab(index = 0, { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<string> {
+  async selectDomainTab(index = 0, { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
     const tab = this.domainTabs.nth(index);
 
     await expect(tab, `The page rendered no domain tab at position ${index}`).toBeVisible({ timeout });
@@ -97,13 +97,30 @@ export class SkmConfigurationPage {
       { timeout },
     );
 
-    const domainId = new URL((await settingsLoaded).url()).searchParams.get('domain');
+    await this.waitForSettingsShown(await settingsLoaded, { timeout });
+  }
 
-    if (!domainId) {
-      throw new Error('The page asked for the SKM settings without a domain id');
+  async domainIndexWithoutCredentials(): Promise<number> {
+    const domains = await this.domainTabCount();
+
+    for (let index = 0; index < domains; index++) {
+      await this.selectDomainTab(index);
+
+      const { clientId, clientSecret } = await this.savedCredentials();
+
+      if (!clientId && !clientSecret) {
+        return index;
+      }
     }
 
-    return domainId;
+    return -1;
+  }
+
+  async savedCredentials(): Promise<SkmSavedCredentials> {
+    return {
+      clientId: await this.noteClientIdSaved.isVisible(),
+      clientSecret: await this.noteClientSecretSaved.isVisible(),
+    };
   }
 
   async copySettingsTo(domainName: string): Promise<void> {
@@ -236,6 +253,31 @@ export class SkmConfigurationPage {
     expect(response.ok(), `The back office would not read the SKM settings (${response.status()})`).toBeTruthy();
 
     return response;
+  }
+
+  private async waitForSettingsShown(
+    response: Response,
+    { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {},
+  ): Promise<void> {
+    const { response: stored }: { response: StoredSkmSettings } = await response.json();
+    const expected: SkmFormSettings = {
+      agentName: stored.azureAgentName,
+      agentType: stored.azureAgentType,
+      maxOutputTokens: stored.azureAgenticMaxOutputTokens,
+      includeEndUserUrl: stored.azureAgenticUseStructuredInputs === 'true',
+    };
+
+    await expect(async () => {
+      expect(await this.readSettings(), 'The form never showed the settings of the selected domain').toEqual(expected);
+    }).toPass({ timeout });
+    await expect(this.noteClientIdSaved, 'The form never showed whether a client ID is saved').toBeVisible({
+      visible: stored.azureClientIdIsSet === 'true',
+      timeout,
+    });
+    await expect(this.noteClientSecretSaved, 'The form never showed whether a secret is saved').toBeVisible({
+      visible: stored.azureClientSecretIsSet === 'true',
+      timeout,
+    });
   }
 
   private field(label: string): Locator {

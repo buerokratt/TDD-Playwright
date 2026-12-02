@@ -18,7 +18,6 @@ export const ORGANIZATION_WORKING_TIME_URL = `${BACKOFFICE_V2_BASE}/configs/orga
 export const ORGANIZATION_WORKING_TIME_TRANSFER_PATH = 'configs/transfer/organization-working-time';
 
 export const SKM_CONFIG_PATH = 'configs/skm-config';
-export const SKM_CONFIG_URL = `${BACKOFFICE_V2_BASE}/${SKM_CONFIG_PATH}`;
 export const SKM_TRANSFER_PATH = 'configs/transfer/skm-config';
 
 export const ANONYMIZER_CONFIG_PATH = 'configs/anonymizer';

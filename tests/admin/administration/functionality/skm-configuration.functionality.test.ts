@@ -1,38 +1,31 @@
 import { expect, test } from '@setup/test-setup';
-import { ACTION_TIMEOUT } from '@utils/constants';
-import {
-  hasNoSkmCredentials,
-  readEverySkmDomain,
-  readSkmSettings,
-  saveSkmSettings,
-  skmSettingsRestore,
-  withoutSkmCredentialFlags,
-} from '@utils/helpers';
+import { skmConfigurationCleanup } from '@utils/helpers';
 import { SkmDomainSnapshot, SkmFormSettings } from '@utils/interfaces';
 import { createSkmAgentName } from '@utils/test-data';
 
 test.describe('[administration] [functional] SKM configuration settings are saved for the selected domain', () => {
   let targetSnapshot: SkmDomainSnapshot | undefined;
 
-  test.afterEach(skmSettingsRestore(() => targetSnapshot));
+  test.afterEach(skmConfigurationCleanup(() => targetSnapshot));
 
   test(
     'The saved settings are confirmed and read back after a reload',
     { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/197/' } },
-    async ({ page, skmConfigurationPage }) => {
+    async ({ skmConfigurationPage }) => {
       await skmConfigurationPage.open();
+      await skmConfigurationPage.selectDomainTab();
 
-      const domainId = await skmConfigurationPage.selectDomainTab();
-      const settingsBefore = await readSkmSettings(page, domainId);
+      const settingsBefore = await skmConfigurationPage.readSettings();
+      const credentialsBefore = await skmConfigurationPage.savedCredentials();
       const settings: SkmFormSettings = {
         agentName: createSkmAgentName(),
-        agentType: settingsBefore.azureAgentType,
-        maxOutputTokens: String(Number(settingsBefore.azureAgenticMaxOutputTokens) + 1),
-        includeEndUserUrl: settingsBefore.azureAgenticUseStructuredInputs !== 'true',
+        agentType: settingsBefore.agentType,
+        maxOutputTokens: String(Number(settingsBefore.maxOutputTokens) + 1),
+        includeEndUserUrl: !settingsBefore.includeEndUserUrl,
       };
 
       await test.step("The domain's current settings are saved to be restored later", async () => {
-        targetSnapshot = { domainId, settings: settingsBefore };
+        targetSnapshot = { domainIndex: 0, settings: settingsBefore };
       });
 
       await test.step('Agent name, maximum output tokens and the end-user URL toggle are changed and the save is confirmed', async () => {
@@ -48,12 +41,10 @@ test.describe('[administration] [functional] SKM configuration settings are save
       });
 
       await test.step('The client ID and secret the domain held are kept by the save', async () => {
-        const stored = await readSkmSettings(page, domainId);
-
         expect(
-          [stored.azureClientIdIsSet, stored.azureClientSecretIsSet],
+          await skmConfigurationPage.savedCredentials(),
           'Saving with the credential fields left blank changed the saved client ID or secret',
-        ).toEqual([settingsBefore.azureClientIdIsSet, settingsBefore.azureClientSecretIsSet]);
+        ).toEqual(credentialsBefore);
       });
     },
   );
@@ -61,14 +52,14 @@ test.describe('[administration] [functional] SKM configuration settings are save
   test(
     'Saving without a change keeps the stored settings',
     { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/197/' } },
-    async ({ page, skmConfigurationPage }) => {
+    async ({ skmConfigurationPage }) => {
       await skmConfigurationPage.open();
+      await skmConfigurationPage.selectDomainTab();
 
-      const domainId = await skmConfigurationPage.selectDomainTab();
       const settingsBefore = await skmConfigurationPage.readSettings();
 
       await test.step("The domain's current settings are saved to be restored later", async () => {
-        targetSnapshot = { domainId, settings: await readSkmSettings(page, domainId) };
+        targetSnapshot = { domainIndex: 0, settings: settingsBefore };
       });
 
       await test.step('Saving the untouched page reports the change went through', async () => {
@@ -88,44 +79,51 @@ test.describe('[administration] [functional] SKM configuration settings are save
 test.describe('[administration] [functional] SKM settings are copied from one domain to another', () => {
   let targetSnapshot: SkmDomainSnapshot | undefined;
 
-  test.afterEach(skmSettingsRestore(() => targetSnapshot));
+  test.afterEach(skmConfigurationCleanup(() => targetSnapshot));
 
   test(
     'The target domain is confirmed and comes back holding the settings of the source with no client ID or secret',
     { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/196/' } },
-    async ({ page, skmConfigurationPage }) => {
+    async ({ skmConfigurationPage }) => {
       await skmConfigurationPage.open();
 
-      const domains = await readEverySkmDomain(page, skmConfigurationPage);
+      expect(
+        await skmConfigurationPage.domainTabCount(),
+        'Copying settings is only offered where a second domain exists',
+      ).toBeGreaterThan(1);
 
-      expect(domains.length, 'Copying settings is only offered where a second domain exists').toBeGreaterThan(1);
-
-      const targetIndex = domains.findIndex(({ settings }) => hasNoSkmCredentials(settings));
+      const targetIndex = await skmConfigurationPage.domainIndexWithoutCredentials();
 
       test.skip(targetIndex === -1, 'Every domain holds a client ID or secret that copying would erase for good');
 
       const sourceIndex = targetIndex === 0 ? 1 : 0;
-      const target = domains[targetIndex];
       const targetName = await skmConfigurationPage.domainTabName(targetIndex);
-      const sourceSettings = withoutSkmCredentialFlags(domains[sourceIndex].settings);
+
+      await skmConfigurationPage.selectDomainTab(sourceIndex);
+
+      const sourceSettings = await skmConfigurationPage.readSettings();
+
+      await skmConfigurationPage.selectDomainTab(targetIndex);
+
+      const targetSettings = await skmConfigurationPage.readSettings();
 
       await test.step("The target domain's current settings are saved to be restored later", async () => {
-        targetSnapshot = target;
+        targetSnapshot = { domainIndex: targetIndex, settings: targetSettings };
       });
 
       await test.step('The target domain is given settings the source does not have', async () => {
-        await saveSkmSettings(page, target.domainId, {
-          ...target.settings,
-          azureAgentName: createSkmAgentName(),
-        });
+        await skmConfigurationPage.applySettings({ ...targetSettings, agentName: createSkmAgentName() });
+        await skmConfigurationPage.saveSettings();
+        await skmConfigurationPage.assertSaveWasConfirmed();
 
         expect(
-          withoutSkmCredentialFlags(await readSkmSettings(page, target.domainId)),
+          await skmConfigurationPage.readSettings(),
           `"${targetName}" already holds the settings that are about to be copied onto it`,
         ).not.toEqual(sourceSettings);
       });
 
       await test.step(`Copying the source onto "${targetName}" reports the settings went through`, async () => {
+        await skmConfigurationPage.open();
         await skmConfigurationPage.selectDomainTab(sourceIndex);
         await skmConfigurationPage.copySettingsTo(targetName);
         await skmConfigurationPage.assertSaveWasConfirmed();
@@ -133,20 +131,14 @@ test.describe('[administration] [functional] SKM settings are copied from one do
 
       await test.step('The target domain comes back with the settings of the source', async () => {
         await skmConfigurationPage.selectDomainTab(targetIndex);
-
-        await expect
-          .poll(async () => withoutSkmCredentialFlags(await readSkmSettings(page, target.domainId)), {
-            message: `"${targetName}" came back with settings of its own`,
-            timeout: ACTION_TIMEOUT,
-          })
-          .toEqual(sourceSettings);
+        await skmConfigurationPage.assertSettingsStored(sourceSettings);
       });
 
       await test.step(`"${targetName}" holds no client ID or secret after the copy`, async () => {
         expect(
-          hasNoSkmCredentials(await readSkmSettings(page, target.domainId)),
+          await skmConfigurationPage.savedCredentials(),
           `"${targetName}" kept a client ID or secret after the copy`,
-        ).toBe(true);
+        ).toEqual({ clientId: false, clientSecret: false });
       });
     },
   );
