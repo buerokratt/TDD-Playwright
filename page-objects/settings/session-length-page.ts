@@ -1,5 +1,6 @@
 import { Locator, Page, expect, test } from '@playwright/test';
 
+import { Toasts, assertTooltipIsOffered, isSwitchOn, setSwitch } from '@page-objects/common';
 import { ACTION_TIMEOUT, AWAY_STATUS_TIME_CAP } from '@utils/constants';
 import { URLS } from '@utils/env';
 import { RouteReadyOptions, SessionLengthSettings } from '@utils/interfaces';
@@ -33,7 +34,7 @@ export class SessionLengthPage {
   private readonly textareaEndMessage: Locator;
 
   private readonly buttonSave: Locator;
-  private readonly toastList: Locator;
+  private readonly toasts: Toasts;
 
   constructor(page: Page) {
     this.page = page;
@@ -76,7 +77,7 @@ export class SessionLengthPage {
     this.textareaEndMessage = this.page.getByLabel('End message', { exact: true });
 
     this.buttonSave = this.page.getByRole('button', { name: 'Save', exact: true });
-    this.toastList = this.page.locator('ol.toast__list');
+    this.toasts = new Toasts(this.page);
   }
 
   async waitForReady(options: RouteReadyOptions = {}): Promise<void> {
@@ -105,27 +106,27 @@ export class SessionLengthPage {
     await expect(this.inputSessionLength, 'The page holds no session length field').toBeVisible();
     await expect(this.labelSessionLengthUnit, 'The session length field states no unit').toBeVisible();
     await expect(this.noteSessionLengthRange, 'The session length field states no allowed range').toBeVisible();
-    await this.assertTooltipIsOffered(this.inputSessionLength, 'session length field');
+    await this.assertTooltipIsOfferedFor(this.inputSessionLength, 'session length field');
   }
 
   async assertResponseTimeFieldIsShown(): Promise<void> {
     await expect(this.inputResponseTime, 'The page holds no field for the time a user has to respond').toBeVisible();
     await expect(this.labelResponseTimeUnit, 'The response time field states no unit').toBeVisible();
     await expect(this.noteResponseTimeRange, 'The response time field states no allowed range').toBeVisible();
-    await this.assertTooltipIsOffered(this.inputResponseTime, 'response time field');
+    await this.assertTooltipIsOfferedFor(this.inputResponseTime, 'response time field');
   }
 
   async assertMessageTogglesAreShown(): Promise<void> {
     await expect(this.switchDisplayMessage, 'The page offers no toggle for the idle warning message').toBeVisible();
     await expect(this.switchShowEndMessage, 'The page offers no toggle for the end message').toBeVisible();
 
-    await this.assertTooltipIsOffered(this.switchDisplayMessage, '"Display message" toggle');
-    await this.assertTooltipIsOffered(this.switchShowEndMessage, '"Show end message" toggle');
+    await this.assertTooltipIsOfferedFor(this.switchDisplayMessage, '"Display message" toggle');
+    await this.assertTooltipIsOfferedFor(this.switchShowEndMessage, '"Show end message" toggle');
   }
 
   async assertAwayStatusToggleIsShown(): Promise<void> {
     await expect(this.switchAwayStatus, 'The page offers no toggle for the away status').toBeVisible();
-    await this.assertTooltipIsOffered(this.switchAwayStatus, '"Away status" toggle');
+    await this.assertTooltipIsOfferedFor(this.switchAwayStatus, '"Away status" toggle');
   }
 
   async assertIdleWarningMessageFollowsItsToggle(): Promise<void> {
@@ -144,7 +145,7 @@ export class SessionLengthPage {
     const sessionLength = Number(await this.inputSessionLength.inputValue());
     const maxAwayStatusTime = sessionLength > AWAY_STATUS_TIME_CAP ? AWAY_STATUS_TIME_CAP : sessionLength - 1;
 
-    await this.setSwitch(this.switchAwayStatus, true);
+    await setSwitch(this.switchAwayStatus, true);
 
     await expect(
       this.textAwayStatusAfterInactivity,
@@ -156,9 +157,9 @@ export class SessionLengthPage {
       this.noteAwayStatusTimeRange,
       'The away status time field states a range other than the session length allows',
     ).toHaveText(`Away status time is allowed between 5 min - ${maxAwayStatusTime} min`);
-    await this.assertTooltipIsOffered(this.inputAwayStatusTime, 'away status time field');
+    await this.assertTooltipIsOfferedFor(this.inputAwayStatusTime, 'away status time field');
 
-    await this.setSwitch(this.switchAwayStatus, false);
+    await setSwitch(this.switchAwayStatus, false);
     await expect(
       this.inputAwayStatusTime,
       'The away status time stayed on the page while its toggle says No',
@@ -170,9 +171,9 @@ export class SessionLengthPage {
   }
 
   async readSettings(): Promise<SessionLengthSettings> {
-    const displayMessage = await this.isSwitchOn(this.switchDisplayMessage);
-    const showEndMessage = await this.isSwitchOn(this.switchShowEndMessage);
-    const awayStatus = await this.isSwitchOn(this.switchAwayStatus);
+    const displayMessage = await isSwitchOn(this.switchDisplayMessage);
+    const showEndMessage = await isSwitchOn(this.switchShowEndMessage);
+    const awayStatus = await isSwitchOn(this.switchAwayStatus);
 
     return {
       sessionLength: await this.inputSessionLength.inputValue(),
@@ -223,7 +224,7 @@ export class SessionLengthPage {
   }
 
   async setAwayStatus(on: boolean): Promise<void> {
-    await this.setSwitch(this.switchAwayStatus, on);
+    await setSwitch(this.switchAwayStatus, on);
   }
 
   async fillAwayStatusTime(value: string): Promise<void> {
@@ -231,20 +232,20 @@ export class SessionLengthPage {
   }
 
   async saveSettings(): Promise<void> {
+    await this.toasts.markShown();
     await this.buttonSave.click();
   }
 
   async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(this.toastList, 'Saving the session length raised no notification').toContainText(
+    await this.toasts.assertNewIsShown(
       'Session length changed successfully',
+      'Saving the session length raised no notification',
       { timeout },
     );
   }
 
   async assertSaveWasRejected(message: string, { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(this.toastList, `Saving raised no notification reading "${message}"`).toContainText(message, {
-      timeout,
-    });
+    await this.toasts.assertNewIsShown(message, `Saving raised no notification reading "${message}"`, { timeout });
   }
 
   async whileSettingsAre(changes: Partial<SessionLengthSettings>, body: () => Promise<void>): Promise<void> {
@@ -285,15 +286,15 @@ export class SessionLengthPage {
       return field.inputValue();
     }
 
-    await this.setSwitch(toggle, true);
+    await setSwitch(toggle, true);
     const value = await field.inputValue();
-    await this.setSwitch(toggle, false);
+    await setSwitch(toggle, false);
 
     return value;
   }
 
   private async writeValueBehindToggle(toggle: Locator, field: Locator, shown: boolean, value: string): Promise<void> {
-    await this.setSwitch(toggle, true);
+    await setSwitch(toggle, true);
 
     await field.clear();
     await field.fill(value);
@@ -301,7 +302,7 @@ export class SessionLengthPage {
       value,
     );
 
-    await this.setSwitch(toggle, shown);
+    await setSwitch(toggle, shown);
   }
 
   private async assertMessageFieldFollowsItsToggle(
@@ -309,38 +310,24 @@ export class SessionLengthPage {
     field: Locator,
     describedAs: string,
   ): Promise<void> {
-    await this.setSwitch(toggle, true);
+    await setSwitch(toggle, true);
 
     await expect(field, `The ${describedAs} is missing while its toggle says Yes`).toBeVisible();
     await expect(field, `The ${describedAs} takes more than the 500 characters allowed`).toHaveAttribute(
       'maxlength',
       '500',
     );
-    await this.assertTooltipIsOffered(field, describedAs);
+    await this.assertTooltipIsOfferedFor(field, describedAs);
 
-    await this.setSwitch(toggle, false);
+    await setSwitch(toggle, false);
     await expect(field, `The ${describedAs} stayed on the page while its toggle says No`).toBeHidden();
-  }
-
-  private async isSwitchOn(toggle: Locator): Promise<boolean> {
-    return (await toggle.getAttribute('aria-checked')) === 'true';
-  }
-
-  private async setSwitch(toggle: Locator, on: boolean): Promise<void> {
-    await expect(async () => {
-      if ((await this.isSwitchOn(toggle)) !== on) {
-        await toggle.click();
-      }
-
-      expect(await this.isSwitchOn(toggle), 'The toggle kept the state it was clicked out of').toBe(on);
-    }).toPass({ timeout: ACTION_TIMEOUT });
   }
 
   private unitLabelOf(field: Locator): Locator {
     return this.page.locator('main .track').filter({ has: field }).last().locator('label.minute');
   }
 
-  private async assertTooltipIsOffered(control: Locator, describedAs: string): Promise<void> {
+  private async assertTooltipIsOfferedFor(control: Locator, describedAs: string): Promise<void> {
     const trigger = this.page
       .locator('main .switch, main .track')
       .filter({ has: control })
@@ -348,7 +335,6 @@ export class SessionLengthPage {
       .locator('span[data-state="closed"]')
       .first();
 
-    await trigger.hover();
-    await expect(this.page.getByRole('tooltip'), `The ${describedAs} carries no tooltip`).toBeVisible();
+    await assertTooltipIsOffered(this.page, trigger, describedAs);
   }
 }
