@@ -23,12 +23,7 @@ Use this repository in three ways:
 - CI setup and configuration: [CI setup guide](docs/ci_setup.md)
 - Current coverage and scope: [Coverage summary](docs/coverage.md)
 
-CI trigger model:
-
-- label-triggered runs via issue label `run-at-tests`
-- manual runs via workflow dispatch
-- scheduled all-tests run on weekdays at `03:30 UTC` (`06:30` Tallinn during EEST)
-- issue runs are marked with `testing...` while execution is in progress
+CI runs type, lint and format checks on every pull request; tests against a stand are run locally or in Docker.
 
 ---
 
@@ -40,9 +35,7 @@ At the moment the repository includes:
 - a strong current focus on the **Services** area in the admin application
 - environment targeting for both **test** and **stage** deployments
 - reusable page objects for admin navigation, chats, services, training, and widget interactions
-- two active CI workflows:
-  - issue/manual execution: `project-v2-acceptance-testing.yml`
-  - weekday scheduled full run: `scheduled-all-tests.yml`
+- one CI workflow: `pr-checks.yml` (type, lint and format checks on pull requests)
 
 For current counts and detailed suite breakdown, see [`docs/coverage.md`](docs/coverage.md).
 
@@ -177,8 +170,7 @@ npx playwright init-agents --loop=claude -c playwright.seed.config.ts --project=
 - [Running tests guide](docs/running_tests.md)
 - [CI setup guide](docs/ci_setup.md)
 - [Testing strategy](docs/testing_strategy.md)
-- [Issue/manual CI workflow](.github/workflows/project-v2-acceptance-testing.yml)
-- [Scheduled all-tests CI workflow](.github/workflows/scheduled-all-tests.yml)
+- [PR checks workflow](.github/workflows/pr-checks.yml)
 
 ---
 

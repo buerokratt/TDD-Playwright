@@ -11,11 +11,15 @@ export const WIDGET_DATA_URL = `${BACKOFFICE_V2_BASE}/accounts/widget-data`;
 
 // CONFIGS
 
-export const CHAT_ANALYSIS_URL = `${BACKOFFICE_V2_BASE}/configs/chat-analysis`;
+export const CHAT_ANALYSIS_PATH = 'configs/chat-analysis';
+export const CHAT_ANALYSIS_URL = `${BACKOFFICE_V2_BASE}/${CHAT_ANALYSIS_PATH}`;
 export const CHAT_ANALYSIS_TRANSFER_PATH = 'configs/transfer/chat-analysis';
 
 export const ORGANIZATION_WORKING_TIME_URL = `${BACKOFFICE_V2_BASE}/configs/organization-working-time`;
 export const ORGANIZATION_WORKING_TIME_TRANSFER_PATH = 'configs/transfer/organization-working-time';
+
+export const SKM_CONFIG_PATH = 'configs/skm-config';
+export const SKM_TRANSFER_PATH = 'configs/transfer/skm-config';
 
 export const ANONYMIZER_CONFIG_PATH = 'configs/anonymizer';
 export const ANONYMIZER_TRANSFER_PATH = 'configs/transfer/anonymizer';
