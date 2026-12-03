@@ -11,7 +11,7 @@ export function skmConfigurationCleanup(resolveSnapshot: SkmSnapshotResolver) {
     }
 
     await skmConfigurationPage.open();
-    await skmConfigurationPage.selectDomainTab(snapshot.domainIndex);
+    await skmConfigurationPage.selectDomainTab(await skmConfigurationPage.domainTabIndex(snapshot.domainName));
     await skmConfigurationPage.applySettings(snapshot.settings);
     await skmConfigurationPage.saveSettings();
     await skmConfigurationPage.assertSaveWasConfirmed();

@@ -11,7 +11,8 @@ export const WIDGET_DATA_URL = `${BACKOFFICE_V2_BASE}/accounts/widget-data`;
 
 // CONFIGS
 
-export const CHAT_ANALYSIS_URL = `${BACKOFFICE_V2_BASE}/configs/chat-analysis`;
+export const CHAT_ANALYSIS_PATH = 'configs/chat-analysis';
+export const CHAT_ANALYSIS_URL = `${BACKOFFICE_V2_BASE}/${CHAT_ANALYSIS_PATH}`;
 export const CHAT_ANALYSIS_TRANSFER_PATH = 'configs/transfer/chat-analysis';
 
 export const ORGANIZATION_WORKING_TIME_URL = `${BACKOFFICE_V2_BASE}/configs/organization-working-time`;

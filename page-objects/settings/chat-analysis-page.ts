@@ -1,7 +1,7 @@
 import { Locator, Page, Response, expect } from '@playwright/test';
 
 import { CopyToDomainModal } from '@page-objects/common';
-import { ACTION_TIMEOUT, CHAT_ANALYSIS_TRANSFER_PATH } from '@utils/constants';
+import { ACTION_TIMEOUT, CHAT_ANALYSIS_PATH, CHAT_ANALYSIS_TRANSFER_PATH } from '@utils/constants';
 import { URLS } from '@utils/env';
 import { ChatAnalysisLabelSection, ChatAnalysisSettings, RouteReadyOptions } from '@utils/interfaces';
 import { waitForChatAnalysisReady } from '@utils/waits';
@@ -254,7 +254,7 @@ export class ChatAnalysisPage {
 
   private async settingsLoaded({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<Response> {
     const response = await this.page.waitForResponse(
-      (response) => response.url().includes('configs/chat-analysis') && response.request().method() === 'GET',
+      (response) => response.url().includes(CHAT_ANALYSIS_PATH) && response.request().method() === 'GET',
       { timeout },
     );
 

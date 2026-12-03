@@ -1,6 +1,6 @@
 import { SkmFormSettings } from './skm-form-settings.interface';
 
 export interface SkmDomainSnapshot {
-  readonly domainIndex: number;
+  readonly domainName: string;
   readonly settings: SkmFormSettings;
 }

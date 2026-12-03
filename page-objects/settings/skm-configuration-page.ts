@@ -84,6 +84,14 @@ export class SkmConfigurationPage {
     return (await this.domainTabs.nth(index).innerText()).trim();
   }
 
+  async domainTabIndex(domainName: string): Promise<number> {
+    const index = (await this.domainTabs.allInnerTexts()).map((name) => name.trim()).indexOf(domainName);
+
+    expect(index, `The page rendered no domain tab named "${domainName}"`).toBeGreaterThan(-1);
+
+    return index;
+  }
+
   async selectDomainTab(index = 0, { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
     const tab = this.domainTabs.nth(index);
 
@@ -162,12 +170,13 @@ export class SkmConfigurationPage {
     await this.buttonSave.click();
   }
 
-  async assertSettingsStored(expected: SkmFormSettings): Promise<void> {
+  async assertSettingsStored(
+    expected: SkmFormSettings,
+    { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {},
+  ): Promise<void> {
     await expect(async () => {
-      expect(await this.readSettings(), 'The page came back holding settings other than the ones saved').toEqual(
-        expected,
-      );
-    }).toPass({ timeout: ACTION_TIMEOUT });
+      expect(await this.readSettings(), 'The form shows settings other than the expected ones').toEqual(expected);
+    }).toPass({ timeout });
   }
 
   async assertFieldsAreShown(): Promise<void> {
@@ -250,7 +259,7 @@ export class SkmConfigurationPage {
       { timeout },
     );
 
-    expect(response.ok(), `The back office would not read the SKM settings (${response.status()})`).toBeTruthy();
+    expect(response.ok(), `The SKM configuration settings never loaded (${response.status()})`).toBeTruthy();
 
     return response;
   }
@@ -267,9 +276,7 @@ export class SkmConfigurationPage {
       includeEndUserUrl: stored.azureAgenticUseStructuredInputs === 'true',
     };
 
-    await expect(async () => {
-      expect(await this.readSettings(), 'The form never showed the settings of the selected domain').toEqual(expected);
-    }).toPass({ timeout });
+    await this.assertSettingsStored(expected, { timeout });
     await expect(this.noteClientIdSaved, 'The form never showed whether a client ID is saved').toBeVisible({
       visible: stored.azureClientIdIsSet === 'true',
       timeout,

@@ -28,14 +28,14 @@ It does **not** yet mean Istanbul/nyc-style source-code coverage percentages.
 
 ## Coverage breakdown by suite
 
-| Area | Active tests | Notes |
-|---|---:|---|
-| Admin services UI tests | about 15 | Deepest coverage area in the repository |
-| API smoke tests | about 17 | Verifies critical admin, analytics, and chat pages load without visible API errors |
-| General smoke tests | about 28 | Broad page-level coverage across admin, analytics, chats, landing page, services, and training |
-| E2E flow tests | about 1 active + 1 skipped | Chat flow is active; service creation flow exists separately but is skipped |
-| Widget coverage | no standalone suite currently present | Widget behavior is referenced in some flows, but not as a dedicated test directory in the current tree |
-| **Total** | **about 60** | Approximate current active Playwright tests |
+| Area                    |                          Active tests | Notes                                                                                                  |
+| ----------------------- | ------------------------------------: | ------------------------------------------------------------------------------------------------------ |
+| Admin services UI tests |                              about 15 | Deepest coverage area in the repository                                                                |
+| API smoke tests         |                              about 17 | Verifies critical admin, analytics, and chat pages load without visible API errors                     |
+| General smoke tests     |                              about 28 | Broad page-level coverage across admin, analytics, chats, landing page, services, and training         |
+| E2E flow tests          |            about 1 active + 1 skipped | Chat flow is active; service creation flow exists separately but is skipped                            |
+| Widget coverage         | no standalone suite currently present | Widget behavior is referenced in some flows, but not as a dedicated test directory in the current tree |
+| **Total**               |                          **about 60** | Approximate current active Playwright tests                                                            |
 
 ## Detailed coverage by folder
 

@@ -6,6 +6,10 @@ import { createSkmAgentName } from '@utils/test-data';
 test.describe('[administration] [functional] SKM configuration settings are saved for the selected domain', () => {
   let targetSnapshot: SkmDomainSnapshot | undefined;
 
+  test.beforeEach(() => {
+    targetSnapshot = undefined;
+  });
+
   test.afterEach(skmConfigurationCleanup(() => targetSnapshot));
 
   test(
@@ -15,6 +19,7 @@ test.describe('[administration] [functional] SKM configuration settings are save
       await skmConfigurationPage.open();
       await skmConfigurationPage.selectDomainTab();
 
+      const domainName = await skmConfigurationPage.domainTabName(0);
       const settingsBefore = await skmConfigurationPage.readSettings();
       const credentialsBefore = await skmConfigurationPage.savedCredentials();
       const settings: SkmFormSettings = {
@@ -25,7 +30,7 @@ test.describe('[administration] [functional] SKM configuration settings are save
       };
 
       await test.step("The domain's current settings are saved to be restored later", async () => {
-        targetSnapshot = { domainIndex: 0, settings: settingsBefore };
+        targetSnapshot = { domainName, settings: settingsBefore };
       });
 
       await test.step('Agent name, maximum output tokens and the end-user URL toggle are changed and the save is confirmed', async () => {
@@ -56,10 +61,12 @@ test.describe('[administration] [functional] SKM configuration settings are save
       await skmConfigurationPage.open();
       await skmConfigurationPage.selectDomainTab();
 
+      const domainName = await skmConfigurationPage.domainTabName(0);
       const settingsBefore = await skmConfigurationPage.readSettings();
+      const credentialsBefore = await skmConfigurationPage.savedCredentials();
 
       await test.step("The domain's current settings are saved to be restored later", async () => {
-        targetSnapshot = { domainIndex: 0, settings: settingsBefore };
+        targetSnapshot = { domainName, settings: settingsBefore };
       });
 
       await test.step('Saving the untouched page reports the change went through', async () => {
@@ -72,12 +79,23 @@ test.describe('[administration] [functional] SKM configuration settings are save
         await skmConfigurationPage.selectDomainTab();
         await skmConfigurationPage.assertSettingsStored(settingsBefore);
       });
+
+      await test.step('The client ID and secret the domain held are kept by the save', async () => {
+        expect(
+          await skmConfigurationPage.savedCredentials(),
+          'Saving without a change altered the saved client ID or secret',
+        ).toEqual(credentialsBefore);
+      });
     },
   );
 });
 
 test.describe('[administration] [functional] SKM settings are copied from one domain to another', () => {
   let targetSnapshot: SkmDomainSnapshot | undefined;
+
+  test.beforeEach(() => {
+    targetSnapshot = undefined;
+  });
 
   test.afterEach(skmConfigurationCleanup(() => targetSnapshot));
 
@@ -108,7 +126,7 @@ test.describe('[administration] [functional] SKM settings are copied from one do
       const targetSettings = await skmConfigurationPage.readSettings();
 
       await test.step("The target domain's current settings are saved to be restored later", async () => {
-        targetSnapshot = { domainIndex: targetIndex, settings: targetSettings };
+        targetSnapshot = { domainName: targetName, settings: targetSettings };
       });
 
       await test.step('The target domain is given settings the source does not have', async () => {

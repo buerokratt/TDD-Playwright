@@ -27,7 +27,6 @@ export * from './session-length-settings.interface';
 export * from './skm-domain-snapshot.interface';
 export * from './skm-form-settings.interface';
 export * from './skm-saved-credentials.interface';
-export * from './skm-settings.interface';
 export * from './stored-skm-settings.interface';
 export * from './user-data.interface';
 export * from './user-dialog-fill-options.interface';
