@@ -1,6 +1,6 @@
 import { Page, expect } from '@playwright/test';
 
-import { CHAT_ANALYSIS_LABEL_SECTIONS, CHAT_ANALYSIS_URL } from '@utils/constants';
+import { CHAT_ANALYSIS_LABEL_SECTIONS, CHAT_ANALYSIS_READ_URL, CHAT_ANALYSIS_URL } from '@utils/constants';
 import { AdminFixtures, ChatAnalysisConfig, ChatAnalysisDomainSnapshot } from '@utils/interfaces';
 
 import { asUniqueNames } from './shared-helpers';
@@ -9,7 +9,7 @@ type Labels = string | string[];
 type LabelsResolver = Labels | (() => Labels | Promise<Labels>);
 
 export async function readChatAnalysisConfig(page: Page, domainId: string): Promise<ChatAnalysisConfig> {
-  const response = await page.request.get(CHAT_ANALYSIS_URL, { params: { domain: domainId } });
+  const response = await page.request.get(CHAT_ANALYSIS_READ_URL, { params: { domain: domainId } });
 
   expect(
     response.ok(),
@@ -49,7 +49,7 @@ export function chatAnalysisCleanup(resolveLabels: LabelsResolver) {
     }
 
     await chatAnalysisPage.open();
-    await chatAnalysisPage.selectDomainTab();
+    await chatAnalysisPage.selectFirstDomain();
     await chatAnalysisPage.enableAnalysis();
 
     let removedAny = false;

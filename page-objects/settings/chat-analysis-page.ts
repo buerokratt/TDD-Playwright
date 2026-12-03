@@ -1,7 +1,7 @@
 import { Locator, Page, Response, expect } from '@playwright/test';
 
-import { CopyToDomainModal } from '@page-objects/common';
-import { ACTION_TIMEOUT, CHAT_ANALYSIS_PATH, CHAT_ANALYSIS_TRANSFER_PATH } from '@utils/constants';
+import { CopyToDomainModal, DomainTabs, Toasts, assertTooltipIsOffered } from '@page-objects/common';
+import { ACTION_TIMEOUT, CHAT_ANALYSIS_READ_PATH, CHAT_ANALYSIS_TRANSFER_PATH } from '@utils/constants';
 import { URLS } from '@utils/env';
 import { ChatAnalysisLabelSection, ChatAnalysisSettings, RouteReadyOptions } from '@utils/interfaces';
 import { waitForChatAnalysisReady } from '@utils/waits';
@@ -11,8 +11,7 @@ export class ChatAnalysisPage {
 
   private readonly headingChatAnalysis: Locator;
 
-  private readonly domainTabs: Locator;
-  private readonly domainTabActive: Locator;
+  private readonly domainTabs: DomainTabs;
   private readonly buttonCopyToDomain: Locator;
   private readonly copyToDomain: CopyToDomainModal;
 
@@ -24,15 +23,16 @@ export class ChatAnalysisPage {
 
   private readonly dialogDelete: Locator;
   private readonly buttonConfirmDelete: Locator;
-  private readonly toastList: Locator;
+  private readonly toasts: Toasts;
+
+  private loadedDomainId: string | undefined;
 
   constructor(page: Page) {
     this.page = page;
 
     this.headingChatAnalysis = this.page.getByRole('heading', { name: 'Chat analysis management', exact: true });
 
-    this.domainTabs = this.page.locator('main .domain-tab-selector__tab');
-    this.domainTabActive = this.page.locator('main .domain-tab-selector__tab--active');
+    this.domainTabs = new DomainTabs(this.page);
     this.buttonCopyToDomain = this.page.locator('main').getByRole('button', { name: 'Copy to domain' });
     this.copyToDomain = new CopyToDomainModal(this.page, {
       button: this.buttonCopyToDomain,
@@ -48,7 +48,7 @@ export class ChatAnalysisPage {
     this.dialogDelete = this.page.getByRole('dialog');
     this.buttonConfirmDelete = this.dialogDelete.getByRole('button', { name: 'Delete', exact: true });
 
-    this.toastList = this.page.locator('ol.toast__list');
+    this.toasts = new Toasts(this.page);
   }
 
   async waitForReady(options: RouteReadyOptions = {}): Promise<void> {
@@ -60,7 +60,7 @@ export class ChatAnalysisPage {
 
     await this.page.goto(URLS.admin + 'chat/chat-analysis');
     await this.waitForReady();
-    await settingsLoaded;
+    this.rememberDomain(await settingsLoaded);
   }
 
   async assertPageIsShown(): Promise<void> {
@@ -68,41 +68,37 @@ export class ChatAnalysisPage {
     await expect(this.buttonSave, 'The page offers no way to save the chat analysis settings').toBeVisible();
   }
 
-  async assertDomainTabsAreShown({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(this.domainTabs.first(), 'The page rendered no domain tab').toBeVisible({ timeout });
-    await expect(this.domainTabActive, 'The domain tabs left no domain selected').toHaveCount(1);
+  async assertDomainTabsAreShown(): Promise<void> {
+    await this.domainTabs.assertAreShown();
   }
 
-  async domainTabCount({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<number> {
-    await expect(this.domainTabs.first(), 'The page rendered no domain tab').toBeVisible({ timeout });
-
-    return this.domainTabs.count();
+  async domainNames(): Promise<string[]> {
+    return this.domainTabs.names();
   }
 
-  async domainTabName(index: number): Promise<string> {
-    return (await this.domainTabs.nth(index).innerText()).trim();
-  }
-
-  async selectDomainTab(index = 0, { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<string> {
-    const tab = this.domainTabs.nth(index);
-
-    await expect(tab, `The page rendered no domain tab at position ${index}`).toBeVisible({ timeout });
-
-    const settingsLoaded = this.settingsLoaded({ timeout });
-
-    await tab.click();
-    await expect(tab, 'The domain that was picked did not become the selected one').toHaveClass(
-      /domain-tab-selector__tab--active/,
-      { timeout },
-    );
-
-    const domainId = new URL((await settingsLoaded).url()).searchParams.get('domain');
-
-    if (!domainId) {
-      throw new Error('The page requested settings without a domain id');
+  async selectDomain(domain: string): Promise<void> {
+    if (await this.domainTabs.isActive(domain)) {
+      return;
     }
 
-    return domainId;
+    const settingsLoaded = this.settingsLoaded();
+
+    await this.domainTabs.select(domain);
+    this.rememberDomain(await settingsLoaded);
+  }
+
+  async selectFirstDomain(): Promise<void> {
+    const [domain] = await this.domainNames();
+
+    await this.selectDomain(domain);
+  }
+
+  selectedDomainId(): string {
+    if (!this.loadedDomainId) {
+      throw new Error('The page has loaded the settings of no domain yet');
+    }
+
+    return this.loadedDomainId;
   }
 
   async assertCopyToDomainIsOffered(): Promise<void> {
@@ -146,25 +142,19 @@ export class ChatAnalysisPage {
     );
   }
 
-  async assertLabelSectionExplainsItself(
-    title: string,
-    { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {},
-  ): Promise<void> {
-    await this.labelSection(title).locator('.label-section__input-wrapper .icon').hover();
-
-    const tooltip = this.page.getByRole('tooltip').first();
-
-    await expect(tooltip, `"${title}" section offers no tooltip`).toBeVisible({ timeout });
-    await expect(tooltip, `The tooltip of "${title}" explains nothing`).not.toBeEmpty();
-
-    await this.page.keyboard.press('Escape');
-    await expect(tooltip, `The tooltip of "${title}" stayed on screen`).toBeHidden({ timeout });
+  async assertLabelSectionExplainsItself(title: string): Promise<void> {
+    await assertTooltipIsOffered(
+      this.page,
+      this.labelSection(title).locator('.label-section__input-wrapper .icon'),
+      `"${title}" section`,
+    );
   }
 
   async addLabel(title: string, label: string): Promise<void> {
     const section = this.labelSection(title);
 
     await section.locator('.label-section__input').fill(label);
+    await this.toasts.markShown();
     await section.locator('.label-section__add-button').click();
   }
 
@@ -172,6 +162,7 @@ export class ChatAnalysisPage {
     const input = this.labelSection(title).locator('.label-section__input');
 
     await input.fill(label);
+    await this.toasts.markShown();
     await input.press('Enter');
   }
 
@@ -207,12 +198,14 @@ export class ChatAnalysisPage {
   }
 
   async saveSettings(): Promise<void> {
+    await this.toasts.markShown();
     await this.buttonSave.click();
   }
 
   async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(this.toastList, 'Saving the chat analysis settings raised no notification').toContainText(
+    await this.toasts.assertNewIsShown(
       'Chat analysis settings saved successfully',
+      'Saving the chat analysis settings raised no notification',
       { timeout },
     );
   }
@@ -228,6 +221,7 @@ export class ChatAnalysisPage {
   }
 
   async copySettingsTo(domainName: string): Promise<void> {
+    await this.toasts.markShown();
     await this.copyToDomain.copyTo(domainName);
   }
 
@@ -239,8 +233,9 @@ export class ChatAnalysisPage {
   }
 
   async assertLabelTooLongWasReported({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(this.toastList, 'A label over the length limit was taken without a complaint').toContainText(
+    await this.toasts.assertNewIsShown(
       'Label cannot be longer than 50 characters',
+      'A label over the length limit was taken without a complaint',
       { timeout },
     );
   }
@@ -252,9 +247,19 @@ export class ChatAnalysisPage {
     ).toHaveText('You can change the order of the labels by dragging them.');
   }
 
+  private rememberDomain(response: Response): void {
+    const domainId = new URL(response.url()).searchParams.get('domain');
+
+    if (!domainId) {
+      throw new Error('The page requested settings without a domain id');
+    }
+
+    this.loadedDomainId = domainId;
+  }
+
   private async settingsLoaded({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<Response> {
     const response = await this.page.waitForResponse(
-      (response) => response.url().includes(CHAT_ANALYSIS_PATH) && response.request().method() === 'GET',
+      (response) => response.url().includes(CHAT_ANALYSIS_READ_PATH) && response.request().method() === 'GET',
       { timeout },
     );
 
