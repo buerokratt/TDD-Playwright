@@ -4,7 +4,7 @@ Every pull request runs `.github/workflows/pr-checks.yml`. It does not run the t
 
 - `npx tsc --noEmit` — type check
 - `npx eslint . --max-warnings 0` — lint
-- `npm run format:check` — Prettier on every file not listed in `.prettierignore` or `.gitignore`
+- `npm run format:check` — Prettier on every file not listed in `.gitignore`
 
 A new push to the same pull request cancels the run still in progress. The workflow token can only read the repository.
 
