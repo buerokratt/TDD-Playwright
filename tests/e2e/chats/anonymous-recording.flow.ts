@@ -1,10 +1,10 @@
 import { test } from '@setup/test-setup';
 import { URLS } from '@utils/env';
 import { anonymizerCleanup, readCustomerWidgetName } from '@utils/helpers';
-import { AnonymizerSettings } from '@utils/interfaces';
+import { AnonymizerDomainSnapshot, AnonymizerSettings } from '@utils/interfaces';
 import { createEmail } from '@utils/test-data';
 
-let settingsBeforeRun: Record<string, AnonymizerSettings> | undefined;
+let settingsBeforeRun: AnonymizerDomainSnapshot[] | undefined;
 
 test.afterEach(anonymizerCleanup(() => settingsBeforeRun));
 

@@ -18,7 +18,7 @@ import {
   ANONYMIZER_TRANSFER_PATH,
 } from '@utils/constants';
 import { URLS } from '@utils/env';
-import { AnonymizerSettings, RouteReadyOptions } from '@utils/interfaces';
+import { AnonymizerDomainSnapshot, AnonymizerSettings, RouteReadyOptions } from '@utils/interfaces';
 import { waitForAnonymizerReady } from '@utils/waits';
 
 const SELECT_PLACEHOLDER = '- Select option -';
@@ -343,12 +343,12 @@ export class AnonymizerPage {
     }).toPass({ timeout: ACTION_TIMEOUT });
   }
 
-  async snapshotSettings(domains: string[]): Promise<Record<string, AnonymizerSettings>> {
-    const snapshots: Record<string, AnonymizerSettings> = {};
+  async snapshotSettings(domains: string[]): Promise<AnonymizerDomainSnapshot[]> {
+    const snapshots: AnonymizerDomainSnapshot[] = [];
 
-    for (const domain of domains) {
-      await this.selectDomain(domain);
-      snapshots[domain] = await this.readSettings();
+    for (const domainName of domains) {
+      await this.selectDomain(domainName);
+      snapshots.push({ domainName, settings: await this.readSettings() });
     }
 
     return snapshots;

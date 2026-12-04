@@ -7,7 +7,7 @@ test.describe(
   '[administration] [functional] Office opening hours settings are saved for the selected domain',
   { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/126/' } },
   () => {
-    let settingsBeforeRun: Record<string, WorkingTimeDomainSnapshot> | undefined;
+    let settingsBeforeRun: WorkingTimeDomainSnapshot[] | undefined;
 
     test.beforeEach(() => {
       settingsBeforeRun = undefined;
@@ -89,7 +89,7 @@ test.describe(
   '[administration] [functional] Office opening hours settings are copied from one domain to another',
   { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/128/' } },
   () => {
-    let settingsBeforeRun: Record<string, WorkingTimeDomainSnapshot> | undefined;
+    let settingsBeforeRun: WorkingTimeDomainSnapshot[] | undefined;
 
     test.beforeEach(() => {
       settingsBeforeRun = undefined;

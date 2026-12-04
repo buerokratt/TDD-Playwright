@@ -1,7 +1,7 @@
 import { expect, test } from '@setup/test-setup';
 import { ANONYMIZER_APPROACHES, AnonymizerApproach } from '@utils/constants';
 import { anonymizerCleanup } from '@utils/helpers';
-import { AnonymizerSettings } from '@utils/interfaces';
+import { AnonymizerDomainSnapshot, AnonymizerSettings } from '@utils/interfaces';
 import { createAnonymizerWord, createEmail, nextAnonymizerApproach, toggledAnonymizerEntities } from '@utils/test-data';
 
 test.describe('[administration] [functional] Words are added to and removed from the anonymizer word lists', () => {
@@ -108,7 +108,7 @@ test.describe(
   '[administration] [functional] Anonymizer settings are saved for the selected domain',
   { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/172/' } },
   () => {
-    let settingsBeforeRun: Record<string, AnonymizerSettings> | undefined;
+    let settingsBeforeRun: AnonymizerDomainSnapshot[] | undefined;
 
     test.beforeEach(() => {
       settingsBeforeRun = undefined;
@@ -127,7 +127,7 @@ test.describe(
       const settingsBefore = await anonymizerPage.readSettings();
 
       await test.step("The domain's current settings are saved to be restored later", async () => {
-        settingsBeforeRun = { [domain]: settingsBefore };
+        settingsBeforeRun = [{ domainName: domain, settings: settingsBefore }];
       });
 
       const settings: AnonymizerSettings = {
@@ -160,7 +160,7 @@ test.describe(
       const settingsBefore = await anonymizerPage.readSettings();
 
       await test.step("The domain's current settings are saved to be restored later", async () => {
-        settingsBeforeRun = { [domain]: settingsBefore };
+        settingsBeforeRun = [{ domainName: domain, settings: settingsBefore }];
       });
 
       await test.step('Saving the untouched page reports the change went through', async () => {
@@ -182,18 +182,18 @@ test.describe(
 
       const [first, second] = domains;
 
-      const settingsBefore = await anonymizerPage.snapshotSettings([first, second]);
+      const [firstBefore, secondBefore] = await anonymizerPage.snapshotSettings([first, second]);
 
       await test.step("The domains' current settings are saved to be restored later", async () => {
-        settingsBeforeRun = settingsBefore;
+        settingsBeforeRun = [firstBefore, secondBefore];
       });
 
       const firstSettings: AnonymizerSettings = {
-        ...settingsBefore[first],
+        ...firstBefore.settings,
         allowlist: [createAnonymizerWord('first')],
       };
       const secondSettings: AnonymizerSettings = {
-        ...settingsBefore[second],
+        ...secondBefore.settings,
         allowlist: [createAnonymizerWord('second')],
       };
 
@@ -225,7 +225,7 @@ test.describe(
 );
 
 test.describe('[administration] [functional] A word typed without Enter is not added to the anonymizer word lists', () => {
-  let settingsBeforeRun: Record<string, AnonymizerSettings> | undefined;
+  let settingsBeforeRun: AnonymizerDomainSnapshot[] | undefined;
 
   test.beforeEach(() => {
     settingsBeforeRun = undefined;
@@ -246,7 +246,7 @@ test.describe('[administration] [functional] A word typed without Enter is not a
       const settingsBefore = await anonymizerPage.readSettings();
 
       await test.step("The domain's current settings are saved to be restored later", async () => {
-        settingsBeforeRun = { [domain]: settingsBefore };
+        settingsBeforeRun = [{ domainName: domain, settings: settingsBefore }];
       });
 
       await anonymizerPage.typeWordWithoutEnter('allowlist', allowedWord);
@@ -276,7 +276,7 @@ test.describe('[administration] [functional] A word typed without Enter is not a
 });
 
 test.describe('[administration] [functional] The anonymizer testing card anonymizes text by the settings of the domain', () => {
-  let settingsBeforeRun: Record<string, AnonymizerSettings> | undefined;
+  let settingsBeforeRun: AnonymizerDomainSnapshot[] | undefined;
 
   test.beforeEach(() => {
     settingsBeforeRun = undefined;
@@ -306,7 +306,7 @@ test.describe('[administration] [functional] The anonymizer testing card anonymi
       const settingsBefore = await anonymizerPage.readSettings();
 
       await test.step("The domain's current settings are saved to be restored later", async () => {
-        settingsBeforeRun = { [domain]: settingsBefore };
+        settingsBeforeRun = [{ domainName: domain, settings: settingsBefore }];
       });
 
       const settings: AnonymizerSettings = {
@@ -361,7 +361,7 @@ test.describe('[administration] [functional] The anonymizer testing card anonymi
       const settingsBefore = await anonymizerPage.readSettings();
 
       await test.step("The domain's current settings are saved to be restored later", async () => {
-        settingsBeforeRun = { [domain]: settingsBefore };
+        settingsBeforeRun = [{ domainName: domain, settings: settingsBefore }];
       });
 
       for (const approach of ANONYMIZER_APPROACHES) {
@@ -398,7 +398,7 @@ test.describe('[administration] [functional] The anonymizer testing card anonymi
       const settingsBefore = await anonymizerPage.readSettings();
 
       await test.step("The domain's current settings are saved to be restored later", async () => {
-        settingsBeforeRun = { [domain]: settingsBefore };
+        settingsBeforeRun = [{ domainName: domain, settings: settingsBefore }];
       });
 
       await test.step('The domain is set to replace e-mail addresses with one address allowed', async () => {
@@ -435,7 +435,7 @@ test.describe('[administration] [functional] The anonymizer testing card anonymi
       const settingsBefore = await anonymizerPage.readSettings();
 
       await test.step("The domain's current settings are saved to be restored later", async () => {
-        settingsBeforeRun = { [domain]: settingsBefore };
+        settingsBeforeRun = [{ domainName: domain, settings: settingsBefore }];
       });
 
       await test.step('The domain allows two addresses and denies one of them and a word', async () => {
@@ -463,7 +463,7 @@ test.describe('[administration] [functional] The anonymizer testing card anonymi
 });
 
 test.describe('[administration] [functional] Anonymizer settings are copied from one domain to another', () => {
-  let settingsBeforeRun: Record<string, AnonymizerSettings> | undefined;
+  let settingsBeforeRun: AnonymizerDomainSnapshot[] | undefined;
 
   test.beforeEach(() => {
     settingsBeforeRun = undefined;
@@ -482,10 +482,10 @@ test.describe('[administration] [functional] Anonymizer settings are copied from
 
       const [source, target] = domains;
 
-      const settingsBefore = await anonymizerPage.snapshotSettings([source, target]);
+      const [sourceBefore, targetBefore] = await anonymizerPage.snapshotSettings([source, target]);
 
       await test.step("The domains' current settings are saved to be restored later", async () => {
-        settingsBeforeRun = settingsBefore;
+        settingsBeforeRun = [sourceBefore, targetBefore];
       });
 
       const settings: AnonymizerSettings = {
@@ -493,8 +493,8 @@ test.describe('[administration] [functional] Anonymizer settings are copied from
         entities: ['EMAIL_ADDRESS'],
         allowlist: [createAnonymizerWord('allow')],
         denylist: [createAnonymizerWord('deny')],
-        anonymizationBeforeLlm: settingsBefore[source].anonymizationBeforeLlm,
-        recordAnonymously: settingsBefore[source].recordAnonymously,
+        anonymizationBeforeLlm: sourceBefore.settings.anonymizationBeforeLlm,
+        recordAnonymously: sourceBefore.settings.recordAnonymously,
       };
 
       await test.step('The source domain is given settings the target does not have', async () => {
@@ -504,7 +504,7 @@ test.describe('[administration] [functional] Anonymizer settings are copied from
         await anonymizerPage.assertSaveWasConfirmed();
 
         expect(
-          settingsBefore[target],
+          targetBefore.settings,
           `"${target}" already holds the settings that are about to be copied onto it`,
         ).not.toEqual(settings);
       });

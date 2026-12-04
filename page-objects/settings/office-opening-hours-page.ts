@@ -294,19 +294,19 @@ export class OfficeOpeningHoursPage {
     return response;
   }
 
-  async snapshotSettings(domains: string[]): Promise<Record<string, WorkingTimeDomainSnapshot>> {
-    const snapshots: Record<string, WorkingTimeDomainSnapshot> = {};
+  async snapshotSettings(domains: string[]): Promise<WorkingTimeDomainSnapshot[]> {
+    const snapshots: WorkingTimeDomainSnapshot[] = [];
 
     for (const domain of domains) {
       const domainId = await this.domainId(domain);
-      snapshots[domain] = { domainId, settings: await this.settingsFor(domainId) };
+      snapshots.push({ domainId, settings: await this.settingsFor(domainId) });
     }
 
     return snapshots;
   }
 
-  async restoreSettings(snapshots: Record<string, WorkingTimeDomainSnapshot>): Promise<void> {
-    for (const snapshot of Object.values(snapshots)) {
+  async restoreSettings(snapshots: WorkingTimeDomainSnapshot[]): Promise<void> {
+    for (const snapshot of snapshots) {
       await this.writeFor(snapshot.domainId, snapshot.settings);
     }
   }
