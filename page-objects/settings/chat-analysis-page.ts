@@ -87,10 +87,12 @@ export class ChatAnalysisPage {
     this.rememberDomain(await settingsLoaded);
   }
 
-  async selectFirstDomain(): Promise<void> {
+  async selectFirstDomain(): Promise<string> {
     const [domain] = await this.domainNames();
 
     await this.selectDomain(domain);
+
+    return domain;
   }
 
   selectedDomainId(): string {
