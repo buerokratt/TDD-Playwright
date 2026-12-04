@@ -1,8 +1,8 @@
 import { AdminFixtures, DeleteConversationsSettings } from '@utils/interfaces';
 
-type SettingsResolver = () => DeleteConversationsSettings | undefined;
+type DeleteConversationsResolver = () => DeleteConversationsSettings | undefined;
 
-export function deleteConversationsCleanup(resolveSettings: SettingsResolver) {
+export function deleteConversationsCleanup(resolveSettings: DeleteConversationsResolver) {
   return async ({ deleteConversationsPage }: Pick<AdminFixtures, 'deleteConversationsPage'>): Promise<void> => {
     const settings = resolveSettings();
 
