@@ -4,15 +4,13 @@ const BACKOFFICE_V2_BASE = `${URLS.api}v2/private/backoffice`;
 
 // ACCOUNTS
 
-export const CSA_ACTIVITY_PATH = 'accounts/customer-support-activity';
-export const CSA_ACTIVITY_URL = `${BACKOFFICE_V2_BASE}/${CSA_ACTIVITY_PATH}`;
+export const CSA_ACTIVITY_URL = `${BACKOFFICE_V2_BASE}/accounts/customer-support-activity`;
 
 export const WIDGET_DATA_URL = `${BACKOFFICE_V2_BASE}/accounts/widget-data`;
 
 // CONFIGS
 
-export const CHAT_ANALYSIS_PATH = 'configs/chat-analysis';
-export const CHAT_ANALYSIS_URL = `${BACKOFFICE_V2_BASE}/${CHAT_ANALYSIS_PATH}`;
+export const CHAT_ANALYSIS_URL = `${BACKOFFICE_V2_BASE}/configs/chat-analysis`;
 export const CHAT_ANALYSIS_READ_PATH = 'configs/analysis/chat-analysis';
 export const CHAT_ANALYSIS_READ_URL = `${BACKOFFICE_V2_BASE}/${CHAT_ANALYSIS_READ_PATH}`;
 export const CHAT_ANALYSIS_TRANSFER_PATH = 'configs/transfer/chat-analysis';
