@@ -1,6 +1,13 @@
 import { APIResponse, Locator, Page, Response, expect, test } from '@playwright/test';
 
-import { CopyToDomainModal } from '@page-objects/common';
+import {
+  CopyToDomainModal,
+  DomainTabs,
+  Toasts,
+  assertTooltipIsOffered,
+  isSwitchOn,
+  setSwitch,
+} from '@page-objects/common';
 import {
   ACTION_TIMEOUT,
   CSA_ACTIVITY_URL,
@@ -28,8 +35,7 @@ export class OfficeOpeningHoursPage {
   private readonly headingOrganizationWorkingTime: Locator;
   private readonly textDescription: Locator;
 
-  private readonly domainTabs: Locator;
-  private readonly domainTabActive: Locator;
+  private readonly domainTabs: DomainTabs;
   private readonly buttonCopyToDomain: Locator;
   private readonly copyToDomain: CopyToDomainModal;
 
@@ -51,7 +57,7 @@ export class OfficeOpeningHoursPage {
   private readonly textareaBotCannotAnswerMessage: Locator;
 
   private readonly buttonSave: Locator;
-  private readonly toastItems: Locator;
+  private readonly toasts: Toasts;
 
   constructor(page: Page) {
     this.page = page;
@@ -65,8 +71,7 @@ export class OfficeOpeningHoursPage {
       { exact: true },
     );
 
-    this.domainTabs = this.page.locator('main .domain-tab-selector__tab');
-    this.domainTabActive = this.page.locator('main .domain-tab-selector__tab--active');
+    this.domainTabs = new DomainTabs(this.page);
     this.buttonCopyToDomain = this.page.locator('main').getByRole('button', { name: 'Copy to domain' });
     this.copyToDomain = new CopyToDomainModal(this.page, {
       button: this.buttonCopyToDomain,
@@ -113,7 +118,7 @@ export class OfficeOpeningHoursPage {
     });
 
     this.buttonSave = this.page.locator('main').getByRole('button', { name: 'Save', exact: true });
-    this.toastItems = this.page.locator('ol.toast__list li');
+    this.toasts = new Toasts(this.page);
   }
 
   async waitForReady(options: RouteReadyOptions = {}): Promise<void> {
@@ -137,9 +142,8 @@ export class OfficeOpeningHoursPage {
     await expect(this.buttonSave, 'The page offers no way to save the opening hours').toBeVisible();
   }
 
-  async assertDomainTabsAreShown({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(this.domainTabs.first(), 'The page rendered no domain tab').toBeVisible({ timeout });
-    await expect(this.domainTabActive, 'The domain tabs left no domain selected').toHaveCount(1);
+  async assertDomainTabsAreShown(): Promise<void> {
+    await this.domainTabs.assertAreShown();
   }
 
   async assertCopyToDomainIsOffered(): Promise<void> {
@@ -148,10 +152,10 @@ export class OfficeOpeningHoursPage {
 
   async assertScheduleTogglesAreShown(): Promise<void> {
     await this.assertToggleIsShown(this.switchUseCustomerService, '"Use customer service" toggle');
-    await this.setSwitch(this.switchUseCustomerService, true);
+    await setSwitch(this.switchUseCustomerService, true);
     await this.assertToggleIsShown(this.switchWorkingAllTime, '"Working hours are 24/7" toggle');
 
-    await this.setSwitch(this.switchWorkingAllTime, false);
+    await setSwitch(this.switchWorkingAllTime, false);
     await this.assertToggleIsShown(this.switchAvailableOnNationalHolidays, '"Available on national holidays" toggle');
     await this.assertToggleIsShown(this.switchClosedOnWeekends, '"Closed on weekends" toggle');
     await this.assertToggleIsShown(this.switchSameOnAllWorkingDays, '"The same on all working days" toggle');
@@ -160,26 +164,26 @@ export class OfficeOpeningHoursPage {
   async assertCommonHoursFollowWeekends(): Promise<void> {
     await this.showSchedule({ sameOnAllWorkingDays: true });
 
-    await this.setSwitch(this.switchClosedOnWeekends, true);
+    await setSwitch(this.switchClosedOnWeekends, true);
     await this.assertCommonHoursAreShown('M-F');
 
-    await this.setSwitch(this.switchClosedOnWeekends, false);
+    await setSwitch(this.switchClosedOnWeekends, false);
     await this.assertCommonHoursAreShown('M-S');
   }
 
   async assertDailyHoursFollowWeekends(): Promise<void> {
     await this.showSchedule({ sameOnAllWorkingDays: false });
 
-    await this.setSwitch(this.switchClosedOnWeekends, true);
+    await setSwitch(this.switchClosedOnWeekends, true);
     await this.assertDailyHoursAreShown(MON_FRI);
 
-    await this.setSwitch(this.switchClosedOnWeekends, false);
+    await setSwitch(this.switchClosedOnWeekends, false);
     await this.assertDailyHoursAreShown(MON_SUN);
   }
 
   async assertOutsideWorkingHoursFieldsAreShown(): Promise<void> {
-    await this.setSwitch(this.switchUseCustomerService, true);
-    await this.setSwitch(this.switchWorkingAllTime, false);
+    await setSwitch(this.switchUseCustomerService, true);
+    await setSwitch(this.switchWorkingAllTime, false);
 
     await this.assertToggleIsShown(
       this.switchOutsideOfficeHoursContactForm,
@@ -189,7 +193,7 @@ export class OfficeOpeningHoursPage {
   }
 
   async assertCsaFieldsAreShown(): Promise<void> {
-    await this.setSwitch(this.switchUseCustomerService, true);
+    await setSwitch(this.switchUseCustomerService, true);
 
     await this.assertToggleIsShown(this.switchCsaAbsenceContactForm, 'absence notification toggle');
     await this.assertMessageFieldIsShown(this.textareaAbsenceOfCsaMessage, 'absence notification');
@@ -200,7 +204,7 @@ export class OfficeOpeningHoursPage {
   }
 
   async assertBotCannotAnswerFieldIsShown(): Promise<void> {
-    await this.setSwitch(this.switchUseCustomerService, false);
+    await setSwitch(this.switchUseCustomerService, false);
 
     await this.assertMessageFieldIsShown(this.textareaBotCannotAnswerMessage, '"Bürokratt cannot answer" notification');
     await expect(
@@ -214,19 +218,14 @@ export class OfficeOpeningHoursPage {
   }
 
   async selectDomain(domain: string, { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    const tab = this.domainTab(domain);
-
-    await expect(tab, `The opening hours are offered for no domain named "${domain}"`).toBeVisible({ timeout });
-
-    if (((await tab.getAttribute('class')) ?? '').includes('domain-tab-selector__tab--active')) {
+    if (await this.domainTabs.isActive(domain, { timeout })) {
       return;
     }
 
     const domainId = await this.domainId(domain);
     const settingsLoaded = this.settingsLoaded(domainId, { timeout });
 
-    await tab.click();
-    await expect(tab, `The domain tabs never moved to "${domain}"`).toHaveClass(/domain-tab-selector__tab--active/);
+    await this.domainTabs.select(domain, { timeout });
     await settingsLoaded;
     await expect(this.switchUseCustomerService, `"${domain}" never rendered its opening hours`).toBeVisible({
       timeout,
@@ -234,31 +233,31 @@ export class OfficeOpeningHoursPage {
   }
 
   async saveSettings(): Promise<void> {
-    await this.markShownToasts();
+    await this.toasts.markShown();
     await this.buttonSave.click();
   }
 
   async copySettingsTo(domain: string): Promise<void> {
-    await this.markShownToasts();
+    await this.toasts.markShown();
     await this.copyToDomain.copyTo(domain);
   }
 
   async readSettings(): Promise<WorkingTimeFormSettings> {
-    const useCustomerService = await this.isSwitchOn(this.switchUseCustomerService);
+    const useCustomerService = await isSwitchOn(this.switchUseCustomerService);
 
-    await this.setSwitch(this.switchUseCustomerService, true);
+    await setSwitch(this.switchUseCustomerService, true);
     const settings = {
-      workingAllTime: await this.isSwitchOn(this.switchWorkingAllTime),
+      workingAllTime: await isSwitchOn(this.switchWorkingAllTime),
       noCsaAvailableMessage: await this.textareaAbsenceOfCsaMessage.inputValue(),
     };
-    await this.setSwitch(this.switchUseCustomerService, useCustomerService);
+    await setSwitch(this.switchUseCustomerService, useCustomerService);
 
     return settings;
   }
 
   async applySettings(settings: WorkingTimeFormSettings): Promise<void> {
-    await this.setSwitch(this.switchUseCustomerService, true);
-    await this.setSwitch(this.switchWorkingAllTime, settings.workingAllTime);
+    await setSwitch(this.switchUseCustomerService, true);
+    await setSwitch(this.switchWorkingAllTime, settings.workingAllTime);
     await this.fillAbsenceMessage(settings.noCsaAvailableMessage);
   }
 
@@ -271,10 +270,11 @@ export class OfficeOpeningHoursPage {
   }
 
   async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(
-      this.newToast('Updated Successfully'),
+    await this.toasts.assertNewIsShown(
+      'Updated Successfully',
       'Updating the opening hours raised no new notification',
-    ).toBeVisible({ timeout });
+      { timeout },
+    );
   }
 
   private async settingsLoaded(
@@ -294,33 +294,21 @@ export class OfficeOpeningHoursPage {
     return response;
   }
 
-  private async markShownToasts(): Promise<void> {
-    await this.toastItems.evaluateAll((toasts) => toasts.forEach((toast) => toast.setAttribute('data-seen', '')));
-  }
-
-  private newToast(text: string): Locator {
-    return this.toastItems.and(this.page.locator(':not([data-seen])')).filter({ hasText: text }).first();
-  }
-
-  async withSettingsRestoredForDomains(domains: string[], body: () => Promise<void>): Promise<void> {
-    const settingsBefore: Record<string, WorkingTimeDomainSnapshot> = {};
+  async snapshotSettings(domains: string[]): Promise<WorkingTimeDomainSnapshot[]> {
+    const snapshots: WorkingTimeDomainSnapshot[] = [];
 
     for (const domain of domains) {
       const domainId = await this.domainId(domain);
-      settingsBefore[domain] = { domainId, settings: await this.settingsFor(domainId) };
+      snapshots.push({ domainId, settings: await this.settingsFor(domainId) });
     }
 
-    try {
-      await body();
-    } catch (error) {
-      await this.restoreSettingsForDomains(settingsBefore);
-      throw error;
-    }
+    return snapshots;
+  }
 
-    expect(
-      await this.restoreSettingsForDomains(settingsBefore),
-      'The opening hours could not be put back on every domain',
-    ).toEqual([]);
+  async restoreSettings(snapshots: WorkingTimeDomainSnapshot[]): Promise<void> {
+    for (const snapshot of snapshots) {
+      await this.writeFor(snapshot.domainId, snapshot.settings);
+    }
   }
 
   private async settings(): Promise<WorkingTimeSettings> {
@@ -403,10 +391,6 @@ export class OfficeOpeningHoursPage {
     return response;
   }
 
-  private domainTab(domain: string): Locator {
-    return this.domainTabs.and(this.page.getByRole('button', { name: domain, exact: true }));
-  }
-
   private async widgets(): Promise<WidgetData[]> {
     const response = await this.read(WIDGET_DATA_URL, { user_id: await this.idCode() });
 
@@ -438,24 +422,8 @@ export class OfficeOpeningHoursPage {
     expect(response.ok(), `The back office refused to save the opening hours (${response.status()})`).toBeTruthy();
   }
 
-  private async restoreSettingsForDomains(snapshots: Record<string, WorkingTimeDomainSnapshot>): Promise<string[]> {
-    const leftChanged: string[] = [];
-
-    for (const [domain, snapshot] of Object.entries(snapshots)) {
-      await this.writeFor(snapshot.domainId, snapshot.settings).catch((error: unknown) => {
-        test.info().annotations.push({
-          type: `opening hours left changed on "${domain}"`,
-          description: error instanceof Error ? error.message.split('\n')[0] : String(error),
-        });
-        leftChanged.push(domain);
-      });
-    }
-
-    return leftChanged;
-  }
-
   private async fillAbsenceMessage(message: string): Promise<void> {
-    await this.setSwitch(this.switchUseCustomerService, true);
+    await setSwitch(this.switchUseCustomerService, true);
 
     await this.textareaAbsenceOfCsaMessage.clear();
     await this.textareaAbsenceOfCsaMessage.fill(message);
@@ -466,9 +434,9 @@ export class OfficeOpeningHoursPage {
   }
 
   private async showSchedule({ sameOnAllWorkingDays }: { sameOnAllWorkingDays: boolean }): Promise<void> {
-    await this.setSwitch(this.switchUseCustomerService, true);
-    await this.setSwitch(this.switchWorkingAllTime, false);
-    await this.setSwitch(this.switchSameOnAllWorkingDays, sameOnAllWorkingDays);
+    await setSwitch(this.switchUseCustomerService, true);
+    await setSwitch(this.switchWorkingAllTime, false);
+    await setSwitch(this.switchSameOnAllWorkingDays, sameOnAllWorkingDays);
   }
 
   private async assertCommonHoursAreShown(label: string): Promise<void> {
@@ -497,29 +465,15 @@ export class OfficeOpeningHoursPage {
 
   private async assertToggleIsShown(toggle: Locator, describedAs: string): Promise<void> {
     await expect(toggle, `The page offers no ${describedAs}`).toBeVisible();
-    await this.assertTooltipIsOffered(toggle, describedAs);
+    await this.assertTooltipIsOfferedFor(toggle, describedAs);
   }
 
   private async assertMessageFieldIsShown(field: Locator, describedAs: string): Promise<void> {
     await expect(field, `The ${describedAs} field is missing`).toBeVisible();
-    await this.assertTooltipIsOffered(field, describedAs);
+    await this.assertTooltipIsOfferedFor(field, describedAs);
   }
 
-  private async isSwitchOn(toggle: Locator): Promise<boolean> {
-    return (await toggle.getAttribute('aria-checked')) === 'true';
-  }
-
-  private async setSwitch(toggle: Locator, on: boolean): Promise<void> {
-    await expect(async () => {
-      if ((await this.isSwitchOn(toggle)) !== on) {
-        await toggle.click();
-      }
-
-      expect(await this.isSwitchOn(toggle), 'The toggle kept the state it was clicked out of').toBe(on);
-    }).toPass({ timeout: ACTION_TIMEOUT });
-  }
-
-  private async assertTooltipIsOffered(control: Locator, describedAs: string): Promise<void> {
+  private async assertTooltipIsOfferedFor(control: Locator, describedAs: string): Promise<void> {
     const trigger = this.page
       .locator('main .switch, main .track')
       .filter({ has: control })
@@ -527,7 +481,6 @@ export class OfficeOpeningHoursPage {
       .locator('span[data-state="closed"]')
       .first();
 
-    await trigger.hover();
-    await expect(this.page.getByRole('tooltip'), `The ${describedAs} carries no tooltip`).toBeVisible();
+    await assertTooltipIsOffered(this.page, trigger, describedAs);
   }
 }

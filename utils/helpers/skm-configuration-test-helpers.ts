@@ -1,8 +1,8 @@
 import { AdminFixtures, SkmDomainSnapshot } from '@utils/interfaces';
 
-type SkmSnapshotResolver = () => SkmDomainSnapshot | undefined;
+type SkmConfigurationSnapshotResolver = () => SkmDomainSnapshot | undefined;
 
-export function skmConfigurationCleanup(resolveSnapshot: SkmSnapshotResolver) {
+export function skmConfigurationCleanup(resolveSnapshot: SkmConfigurationSnapshotResolver) {
   return async ({ skmConfigurationPage }: Pick<AdminFixtures, 'skmConfigurationPage'>): Promise<void> => {
     const snapshot = resolveSnapshot();
 
@@ -11,7 +11,7 @@ export function skmConfigurationCleanup(resolveSnapshot: SkmSnapshotResolver) {
     }
 
     await skmConfigurationPage.open();
-    await skmConfigurationPage.selectDomainTab(await skmConfigurationPage.domainTabIndex(snapshot.domainName));
+    await skmConfigurationPage.selectDomain(snapshot.domainName);
     await skmConfigurationPage.applySettings(snapshot.settings);
     await skmConfigurationPage.saveSettings();
     await skmConfigurationPage.assertSaveWasConfirmed();

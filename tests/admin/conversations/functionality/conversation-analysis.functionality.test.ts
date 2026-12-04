@@ -34,7 +34,9 @@ test.describe('[conversations] [functional] A conversation is analysed from the 
       await test.step('The domain the conversations belong to has a label in every section', async () => {
         await chatAnalysisPage.open();
 
-        const domainId = await chatAnalysisPage.selectDomainTab();
+        await chatAnalysisPage.selectFirstDomain();
+
+        const domainId = chatAnalysisPage.selectedDomainId();
 
         settingsBefore = { domainId, config: await readChatAnalysisConfig(page, domainId) };
 

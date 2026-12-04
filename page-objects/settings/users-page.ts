@@ -1,6 +1,6 @@
 import { Locator, Page, expect } from '@playwright/test';
 
-import { PaginatedDataTable } from '@page-objects/common';
+import { PaginatedDataTable, Toasts } from '@page-objects/common';
 import {
   ACTION_TIMEOUT,
   REQUIRED_USER_FIELD_MESSAGE,
@@ -43,7 +43,7 @@ export class UsersPage {
   private readonly optionsMultiSelect: Locator;
   private readonly buttonCancelUser: Locator;
 
-  private readonly toastItems: Locator;
+  private readonly toasts: Toasts;
 
   constructor(page: Page) {
     this.page = page;
@@ -82,7 +82,7 @@ export class UsersPage {
     this.optionsMultiSelect = this.page.getByRole('option');
     this.buttonCancelUser = this.dialogUser.getByRole('button', { name: 'Cancel', exact: true });
 
-    this.toastItems = this.page.locator('ol.toast__list li');
+    this.toasts = new Toasts(this.page);
   }
 
   async waitForReady(options: RouteReadyOptions = {}): Promise<void> {
@@ -355,7 +355,7 @@ export class UsersPage {
   }
 
   async confirmAddUser(): Promise<void> {
-    await this.markShownToasts();
+    await this.toasts.markShown();
     await this.buttonConfirmAddUser.click();
   }
 
@@ -364,7 +364,7 @@ export class UsersPage {
   }
 
   async assertUserAddedConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(this.newToast('New user added'), 'Adding the user did not raise a new notification').toBeVisible({
+    await this.toasts.assertNewIsShown('New user added', 'Adding the user did not raise a new notification', {
       timeout,
     });
   }
@@ -386,10 +386,11 @@ export class UsersPage {
   }
 
   async assertUserExistsReported({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(
-      this.newToast('User Exists'),
+    await this.toasts.assertNewIsShown(
+      'User Exists',
       'Adding a user under a taken ID code did not raise a new "User Exists" notification',
-    ).toBeVisible({ timeout });
+      { timeout },
+    );
   }
 
   async assertUserNotListed(name: string): Promise<void> {
@@ -438,12 +439,12 @@ export class UsersPage {
   }
 
   async confirmDeleteUser(): Promise<void> {
-    await this.markShownToasts();
+    await this.toasts.markShown();
     await this.buttonConfirmDeleteUser.click();
   }
 
   async assertUserDeletedConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(this.newToast('User deleted'), 'Deleting the user did not raise a new notification').toBeVisible({
+    await this.toasts.assertNewIsShown('User deleted', 'Deleting the user did not raise a new notification', {
       timeout,
     });
   }
@@ -530,7 +531,7 @@ export class UsersPage {
   }
 
   async confirmEditUser(): Promise<void> {
-    await this.markShownToasts();
+    await this.toasts.markShown();
     await this.buttonConfirmEditUser.click();
   }
 
@@ -539,16 +540,6 @@ export class UsersPage {
   }
 
   async assertUserUpdatedConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(this.newToast('User updated'), 'Saving the user did not raise a new notification').toBeVisible({
-      timeout,
-    });
-  }
-
-  private async markShownToasts(): Promise<void> {
-    await this.toastItems.evaluateAll((toasts) => toasts.forEach((toast) => toast.setAttribute('data-seen', '')));
-  }
-
-  private newToast(text: string): Locator {
-    return this.toastItems.and(this.page.locator(':not([data-seen])')).filter({ hasText: text }).first();
+    await this.toasts.assertNewIsShown('User updated', 'Saving the user did not raise a new notification', { timeout });
   }
 }

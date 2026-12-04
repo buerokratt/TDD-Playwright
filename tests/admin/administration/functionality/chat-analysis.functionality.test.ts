@@ -100,8 +100,18 @@ test.describe('[administration] [functional] A chip is deleted once the deletion
 
 test.describe('[administration] [functional] Chat analysis settings are saved for the selected domain', () => {
   const addedLabel = createChatAnalysisLabel('autotestaddedfield');
+  let labelledDomain: string | undefined;
 
-  test.afterEach(chatAnalysisCleanup(() => addedLabel));
+  test.beforeEach(() => {
+    labelledDomain = undefined;
+  });
+
+  test.afterEach(
+    chatAnalysisCleanup(
+      () => labelledDomain,
+      () => addedLabel,
+    ),
+  );
 
   test(
     'A saved label is confirmed and read back after a reload',
@@ -111,7 +121,7 @@ test.describe('[administration] [functional] Chat analysis settings are saved fo
 
       await test.step('The page opens on a domain of its own', async () => {
         await chatAnalysisPage.assertPageIsShown();
-        await chatAnalysisPage.selectDomainTab();
+        labelledDomain = await chatAnalysisPage.selectFirstDomain();
       });
 
       await test.step(`Chat analysis is enabled and "${themeSection.title}" section accepts a label from the current run`, async () => {
@@ -137,9 +147,19 @@ test.describe('[administration] [functional] Chat analysis settings are saved fo
 test.describe('[administration] [functional] Settings are copied from one domain to another', () => {
   const copiedLabel = createChatAnalysisLabel('autotestcopiedfield');
   let targetSnapshot: ChatAnalysisDomainSnapshot | undefined;
+  let labelledDomain: string | undefined;
+
+  test.beforeEach(() => {
+    labelledDomain = undefined;
+  });
 
   test.afterEach(chatAnalysisConfigRestore(() => targetSnapshot));
-  test.afterEach(chatAnalysisCleanup(() => copiedLabel));
+  test.afterEach(
+    chatAnalysisCleanup(
+      () => labelledDomain,
+      () => copiedLabel,
+    ),
+  );
 
   test(
     'The target domain is confirmed and comes back holding the settings of the source',
@@ -147,15 +167,17 @@ test.describe('[administration] [functional] Settings are copied from one domain
     async ({ page, chatAnalysisPage }) => {
       await chatAnalysisPage.open();
 
-      const domains = await chatAnalysisPage.domainTabCount();
+      const domains = await chatAnalysisPage.domainNames();
 
-      expect(domains, 'Copying settings is only offered where a second domain exists').toBeGreaterThan(1);
+      expect(domains.length, 'Copying settings is only offered where a second domain exists').toBeGreaterThan(1);
 
-      const targetIndex = domains - 1;
-      const targetName = await chatAnalysisPage.domainTabName(targetIndex);
+      const sourceName = domains[0];
+      const targetName = domains[domains.length - 1];
 
       await test.step("The target domain's current settings are saved to be restored later", async () => {
-        const targetId = await chatAnalysisPage.selectDomainTab(targetIndex);
+        await chatAnalysisPage.selectDomain(targetName);
+
+        const targetId = chatAnalysisPage.selectedDomainId();
 
         targetSnapshot = { domainId: targetId, config: await readChatAnalysisConfig(page, targetId) };
       });
@@ -163,8 +185,9 @@ test.describe('[administration] [functional] Settings are copied from one domain
       let sourceSettings: ChatAnalysisSettings;
 
       await test.step('The source domain is given settings the target does not have', async () => {
-        await chatAnalysisPage.selectDomainTab();
+        await chatAnalysisPage.selectDomain(sourceName);
         await chatAnalysisPage.enableAnalysis();
+        labelledDomain = sourceName;
         await chatAnalysisPage.addLabel(themeSection.title, copiedLabel);
 
         await chatAnalysisPage.saveSettings();
@@ -175,14 +198,14 @@ test.describe('[administration] [functional] Settings are copied from one domain
 
       await test.step(`Copying them onto "${targetName}" reports the settings went through`, async () => {
         await chatAnalysisPage.open();
-        await chatAnalysisPage.selectDomainTab();
+        await chatAnalysisPage.selectDomain(sourceName);
 
         await chatAnalysisPage.copySettingsTo(targetName);
         await chatAnalysisPage.assertSaveWasConfirmed();
       });
 
       await test.step('The target domain comes back with the settings of the source', async () => {
-        await chatAnalysisPage.selectDomainTab(targetIndex);
+        await chatAnalysisPage.selectDomain(targetName);
 
         await expect
           .poll(() => chatAnalysisPage.readSettings(sectionTitles), {
