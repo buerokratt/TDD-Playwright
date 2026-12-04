@@ -15,12 +15,12 @@ export class DomainTabs {
   }
 
   async assertAreShown(): Promise<void> {
-    await expect(this.tabs.first(), 'The page rendered no domain tab').toBeVisible();
+    await expect(this.tabs.first(), 'The page rendered no domain tab').toBeVisible({ timeout: ACTION_TIMEOUT });
     await expect(this.tabActive, 'The domain tabs left no domain selected').toHaveCount(1);
   }
 
   async names(): Promise<string[]> {
-    await expect(this.tabs.first(), 'The page rendered no domain tab').toBeVisible();
+    await expect(this.tabs.first(), 'The page rendered no domain tab').toBeVisible({ timeout: ACTION_TIMEOUT });
 
     return (await this.tabs.allInnerTexts()).map((name) => name.trim());
   }
