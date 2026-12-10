@@ -10,14 +10,12 @@ function escapeRegex(value: string): string {
 export class PaginatedDataTable {
   private readonly page: Page;
   private readonly table: Locator;
-  private readonly rowLabelSelector: string;
   private readonly defaultPageSize: string;
   private readonly pageSizeSelect?: Locator;
 
   constructor(page: Page, options: PaginatedDataTableOptions) {
     this.page = page;
     this.table = options.table;
-    this.rowLabelSelector = options.rowLabelSelector ?? 'td >> label';
     this.defaultPageSize = options.defaultPageSize ?? '50';
     this.pageSizeSelect = options.pageSizeSelect;
   }
