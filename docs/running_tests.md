@@ -13,6 +13,11 @@ npm install
 npx playwright install --with-deps
 ```
 
+### Environment
+
+`ENV` selects the stand: `test` or `stage` (when it is unset, the suite uses `test`). `npm run test:test` and `npm run test:stage` set it for that command. `.env` file in the repo root is loaded as well, so `ENV=stage` there sticks for `npm test`.
+The suite runs 2 workers locally and 4 when `CI` is set. Pass `--workers` to override one run. The widget projects always use 1 worker.
+
 ### Run
 
 ```bash
@@ -60,15 +65,15 @@ npx playwright test -g "Create service"
 ### Code quality
 
 ```bash
-npm run lint
+npm run lint:check
 npm run lint:fix
-npm run format
 npm run format:check
+npm run format:fix
 ```
 
 ### Report
 
-- Raw results in `test-results/`
+- Screenshots, video, and traces for failures in `test-results/`
 - HTML report in `playwright-report/`
 - Open with `npx playwright show-report`
 
@@ -110,4 +115,4 @@ docker compose down
 
 ## CI (GitHub Actions)
 
-Pull requests run type, lint and format checks only, see `docs/ci_setup.md`. Tests against a stand are run locally or in Docker as described above.
+Every pull request runs format, lint, and the type check. The Playwright tests workflow runs `smoke-chromium` against `stage` every night, and it can be started manually from _Actions → Playwright tests → Run workflow_ (the form there is where you choose the stand and the project). A finished or failed run keeps `playwright-report` and `test-results` for 14 days. See `docs/ci_setup.md`.

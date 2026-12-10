@@ -1,0 +1,66 @@
+name: Playwright tests
+
+on:
+  schedule:
+    - cron: '0 22 * * *'
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        required: true
+        options:
+          - stage
+          - test
+      project:
+        type: choice
+        required: true
+        options:
+          - smoke-chromium
+          - smoke-firefox
+          - smoke-webkit
+          - tests-chromium
+          - widget-chromium
+          - flow-chromium
+          - '*-chromium'
+          - '*-firefox'
+          - '*-webkit'
+  pull_request:
+    paths:
+      - .github/workflows/playwright-tests.yml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.environment || 'stage' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ENV: ${{ inputs.environment || 'stage' }}
+      PROJECT: ${{ inputs.project || 'smoke-chromium' }}
+      CI: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx playwright install --with-deps
+      - run: npx playwright test --project="$PROJECT"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: test-results
+          path: test-results/
+          retention-days: 14
