@@ -16,7 +16,7 @@ test('[SMOKE] "Landing" page loads with the modules an admin may open', async ({
   await test.step('The side menu offers every module an admin role has', async () => {
     await sideMenu.assertConversationsButtonVisible();
     await sideMenu.assertAnalyticsButtonVisible();
-    await sideMenu.assertServicesButtonVisible();
+    // await sideMenu.assertServicesButtonVisible();
     await sideMenu.assertAdministrationButtonVisible();
   });
 

@@ -50,7 +50,6 @@ export class ServicesOverviewPage {
     this.servicesTable = new PaginatedDataTable(this.page, {
       table: this.tableServices,
       pageSizeSelect: this.selectPageSizeServices,
-      rowLabelSelector: 'td',
       defaultPageSize: '50',
     });
   }

@@ -105,7 +105,6 @@ export class DeleteConversationsPage {
     this.expiringConversationsTable = new PaginatedDataTable(this.page, {
       table: this.table,
       pageSizeSelect: this.selectPageSize,
-      rowLabelSelector: 'td',
       defaultPageSize: EXPIRING_CONVERSATIONS_TABLE_RESULT_COUNTS[0],
     });
 
