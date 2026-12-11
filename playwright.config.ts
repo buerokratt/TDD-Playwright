@@ -1,59 +1,30 @@
 import 'dotenv/config';
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig } from '@playwright/test';
 
-import { ADMIN_AUTH_STATE, TEST_DIR, TEST_RESULTS_DIR, TEST_TIMEOUT, VIEWPORT } from '@utils/constants';
+import { TEST_DIR, TEST_RESULTS_DIR, TEST_TIMEOUT, VIEWPORT } from '@utils/constants';
 import { URLS } from '@utils/env';
 
-import { BROWSER_PROJECTS, CHROMIUM_ARGS, SHARED_USE } from './playwright.browsers';
+import { AUTH_PROJECT, BROWSER_PROJECTS, DESKTOP_CHROME_WITH_AUTH } from './playwright.browsers';
+
+const inCI = !!process.env.CI;
 
 export default defineConfig({
-  timeout: TEST_TIMEOUT,
   testDir: TEST_DIR,
-  fullyParallel: false,
-  forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  workers: Number(process.env.PW_WORKERS) || (process.env.CI ? 4 : 2),
-  reporter: 'html',
-
+  outputDir: TEST_RESULTS_DIR,
+  workers: inCI ? 4 : 2,
+  retries: inCI ? 2 : 0,
+  forbidOnly: inCI,
+  reporter: [[inCI ? 'github' : 'list'], ['html', { open: inCI ? 'never' : 'on-failure' }]],
+  timeout: TEST_TIMEOUT,
   use: {
     baseURL: URLS.admin,
-    trace: 'on-first-retry',
     screenshot: 'only-on-failure',
-    viewport: VIEWPORT,
-    video: {
-      mode: 'retain-on-failure',
-      size: VIEWPORT,
-    },
+    video: { mode: 'retain-on-failure', size: VIEWPORT },
+    trace: 'retain-on-failure',
   },
-
-  outputDir: TEST_RESULTS_DIR,
-
   projects: [
-    {
-      name: 'auth',
-      testMatch: '**/auth.setup.ts',
-      use: {
-        ...devices['Desktop Chrome'],
-        ...SHARED_USE,
-        channel: 'chrome',
-        launchOptions: {
-          args: ['--start-maximized'],
-        },
-      },
-    },
-    {
-      name: 'setup',
-      testMatch: '**/working-time.setup.ts',
-      use: {
-        ...devices['Desktop Chrome'],
-        ...SHARED_USE,
-        storageState: ADMIN_AUTH_STATE,
-        launchOptions: { args: CHROMIUM_ARGS },
-      },
-      dependencies: ['auth'],
-    },
+    AUTH_PROJECT,
+    { name: 'setup', testMatch: '**/working-time.setup.ts', use: DESKTOP_CHROME_WITH_AUTH, dependencies: ['auth'] },
     ...BROWSER_PROJECTS,
   ],
 });
-
-export { URLS };

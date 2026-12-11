@@ -1,8 +1,20 @@
 import { PlaywrightTestProject, devices } from '@playwright/test';
 
 import { ACTION_TIMEOUT, ADMIN_AUTH_STATE, VIEWPORT } from '@utils/constants';
+import { PlaywrightTestSuite } from '@utils/interfaces';
 
-export const CHROMIUM_ARGS = ['--incognito', '--start-maximized'];
+const DESKTOP_SHARED = { deviceScaleFactor: 1, viewport: VIEWPORT };
+const LOGGED_IN = { storageState: ADMIN_AUTH_STATE };
+
+const withDesktopViewport = (target: (typeof devices)['Desktop Chrome']) => ({ ...target, ...DESKTOP_SHARED });
+
+export const DESKTOP_CHROME = withDesktopViewport(devices['Desktop Chrome']);
+export const DESKTOP_CHROME_WITH_AUTH = { ...DESKTOP_CHROME, ...LOGGED_IN };
+export const AUTH_PROJECT: PlaywrightTestProject = {
+  name: 'auth',
+  testMatch: '**/auth.setup.ts',
+  use: DESKTOP_CHROME,
+};
 
 const CHROMIUM_BACKGROUND_ARGS = [
   '--disable-background-timer-throttling',
@@ -10,55 +22,44 @@ const CHROMIUM_BACKGROUND_ARGS = [
   '--disable-renderer-backgrounding',
 ];
 
-export const SHARED_USE = {
-  viewport: VIEWPORT,
-  contextOptions: { screen: VIEWPORT },
-  deviceScaleFactor: 1,
-};
-
-const BROWSERS = [
-  { name: 'chromium', device: devices['Desktop Chrome'] },
-  { name: 'firefox', device: devices['Desktop Firefox'] },
-  { name: 'webkit', device: devices['Desktop Safari'] },
+const TARGETS = [
+  { name: 'chromium', use: DESKTOP_CHROME },
+  { name: 'firefox', use: withDesktopViewport(devices['Desktop Firefox']) },
+  { name: 'webkit', use: withDesktopViewport(devices['Desktop Safari']) },
+  // todo: add mobile targets!
 ];
-
-const SUITES = [
+const TEST_SUITES: PlaywrightTestSuite[] = [
   { name: 'smoke', testMatch: '**/*.smoke.ts' },
-  {
-    name: 'flow',
-    testMatch: '**/*.flow.ts',
-    actionTimeout: ACTION_TIMEOUT,
-    background: true,
-    dependsOn: 'widget',
-  },
   { name: 'tests', testMatch: '**/*.test.ts', testIgnore: '**/tests/widget/**' },
   {
     name: 'widget',
     testMatch: '**/tests/widget/**/*.test.ts',
-    actionTimeout: ACTION_TIMEOUT,
-    background: true,
+    launchArgsForChromium: CHROMIUM_BACKGROUND_ARGS,
+    dependencies: ['tests'],
     workers: 1,
-    dependsOn: 'tests',
+    timeout: ACTION_TIMEOUT,
+  },
+  {
+    name: 'flow',
+    testMatch: '**/*.flow.ts',
+    launchArgsForChromium: CHROMIUM_BACKGROUND_ARGS,
+    dependencies: ['widget'],
+    timeout: ACTION_TIMEOUT,
   },
 ];
 
-export const BROWSER_PROJECTS: PlaywrightTestProject[] = BROWSERS.flatMap((browser) =>
-  SUITES.map((suite) => ({
-    name: `${suite.name}-${browser.name}`,
-    testMatch: suite.testMatch,
-    testIgnore: suite.testIgnore,
-    ...(suite.workers && { workers: suite.workers }),
+export const BROWSER_PROJECTS: PlaywrightTestProject[] = TARGETS.flatMap((target) =>
+  TEST_SUITES.map(({ name, testMatch, testIgnore, workers, launchArgsForChromium, dependencies, timeout }) => ({
+    name: `${name}-${target.name}`,
+    testMatch,
+    testIgnore,
+    workers,
     use: {
-      ...browser.device,
-      ...SHARED_USE,
-      storageState: ADMIN_AUTH_STATE,
-      ...(suite.actionTimeout && { actionTimeout: suite.actionTimeout }),
-      ...(browser.name === 'chromium' && {
-        launchOptions: {
-          args: [...CHROMIUM_ARGS, ...(suite.background ? CHROMIUM_BACKGROUND_ARGS : [])],
-        },
-      }),
+      ...target.use,
+      ...LOGGED_IN,
+      ...(target.name === 'chromium' && launchArgsForChromium && { launchOptions: { args: launchArgsForChromium } }),
+      ...(timeout && { actionTimeout: timeout }),
     },
-    dependencies: ['setup', ...(suite.dependsOn ? [`${suite.dependsOn}-${browser.name}`] : [])],
+    dependencies: ['setup', ...(dependencies ?? []).map((dependency) => `${dependency}-${target.name}`)],
   })),
 );

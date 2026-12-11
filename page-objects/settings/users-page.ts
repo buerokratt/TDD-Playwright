@@ -59,7 +59,6 @@ export class UsersPage {
     this.usersTable = new PaginatedDataTable(this.page, {
       table: this.table,
       pageSizeSelect: this.selectPageSize,
-      rowLabelSelector: 'td',
       defaultPageSize: USERS_TABLE_RESULT_COUNTS[0],
     });
 

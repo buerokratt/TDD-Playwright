@@ -20,6 +20,7 @@ export * from './failed-api-call.interface';
 export * from './find-row-options.interface';
 export * from './find-service-row-options.interface';
 export * from './paginated-data-table-options.interface';
+export * from './playwright-test-suite.interface';
 export * from './route-ready-options.interface';
 export * from './save-service-options.interface';
 export * from './server-error.interface';

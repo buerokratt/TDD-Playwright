@@ -40,7 +40,7 @@ export class HistoryPage {
 
     this.headingHistory = this.page.getByRole('heading', { name: /^History/ });
     this.table = this.page.locator('table.data-table').first();
-    this.endedConversationsTable = new PaginatedDataTable(this.page, { table: this.table, rowLabelSelector: 'td' });
+    this.endedConversationsTable = new PaginatedDataTable(this.page, { table: this.table });
 
     this.drawer = this.page.locator('.drawer').first();
     this.buttonCloseDrawer = this.drawer.locator('.drawer__close');
