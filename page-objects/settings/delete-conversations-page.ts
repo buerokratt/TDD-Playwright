@@ -1,6 +1,6 @@
 import { Locator, Page, expect } from '@playwright/test';
 
-import { PaginatedDataTable } from '@page-objects/common';
+import { PaginatedDataTable, Toasts } from '@page-objects/common';
 import {
   ACTION_TIMEOUT,
   EXPIRING_CONVERSATIONS_TABLE_COLUMNS,
@@ -49,7 +49,7 @@ export class DeleteConversationsPage {
   private readonly expiringConversationsTable: PaginatedDataTable;
 
   private readonly buttonSave: Locator;
-  private readonly toastList: Locator;
+  private readonly toasts: Toasts;
 
   constructor(page: Page) {
     this.page = page;
@@ -109,7 +109,7 @@ export class DeleteConversationsPage {
     });
 
     this.buttonSave = this.page.getByRole('button', { name: 'Save', exact: true });
-    this.toastList = this.page.locator('ol.toast__list');
+    this.toasts = new Toasts(this.page);
   }
 
   async waitForReady(options: RouteReadyOptions = {}): Promise<void> {
@@ -323,14 +323,14 @@ export class DeleteConversationsPage {
   }
 
   async saveSettings(): Promise<void> {
+    await this.toasts.markShown();
     await this.buttonSave.click();
   }
 
   async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(this.toastList, 'Saving the deletion rules raised no notification').toContainText(
-      'Updated Successfully',
-      { timeout },
-    );
+    await this.toasts.assertNewIsShown('Updated Successfully', 'Saving the deletion rules raised no notification', {
+      timeout,
+    });
   }
 
   async assertStoredSettings(expected: DeleteConversationsSettings): Promise<void> {

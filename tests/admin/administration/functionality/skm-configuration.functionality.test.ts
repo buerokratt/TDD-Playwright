@@ -17,9 +17,8 @@ test.describe('[administration] [functional] SKM configuration settings are save
     { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/197/' } },
     async ({ skmConfigurationPage }) => {
       await skmConfigurationPage.open();
-      await skmConfigurationPage.selectDomainTab();
 
-      const domainName = await skmConfigurationPage.domainTabName(0);
+      const domainName = await skmConfigurationPage.selectFirstDomain();
       const settingsBefore = await skmConfigurationPage.readSettings();
       const credentialsBefore = await skmConfigurationPage.savedCredentials();
       const settings: SkmFormSettings = {
@@ -41,7 +40,7 @@ test.describe('[administration] [functional] SKM configuration settings are save
 
       await test.step('The domain comes back with the saved values after the page is reopened', async () => {
         await skmConfigurationPage.open();
-        await skmConfigurationPage.selectDomainTab();
+        await skmConfigurationPage.selectDomain(domainName);
         await skmConfigurationPage.assertSettingsStored(settings);
       });
 
@@ -59,9 +58,8 @@ test.describe('[administration] [functional] SKM configuration settings are save
     { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/197/' } },
     async ({ skmConfigurationPage }) => {
       await skmConfigurationPage.open();
-      await skmConfigurationPage.selectDomainTab();
 
-      const domainName = await skmConfigurationPage.domainTabName(0);
+      const domainName = await skmConfigurationPage.selectFirstDomain();
       const settingsBefore = await skmConfigurationPage.readSettings();
       const credentialsBefore = await skmConfigurationPage.savedCredentials();
 
@@ -76,7 +74,7 @@ test.describe('[administration] [functional] SKM configuration settings are save
 
       await test.step('The settings come back unchanged after a reload', async () => {
         await skmConfigurationPage.open();
-        await skmConfigurationPage.selectDomainTab();
+        await skmConfigurationPage.selectDomain(domainName);
         await skmConfigurationPage.assertSettingsStored(settingsBefore);
       });
 
@@ -105,23 +103,28 @@ test.describe('[administration] [functional] SKM settings are copied from one do
     async ({ skmConfigurationPage }) => {
       await skmConfigurationPage.open();
 
-      expect(
-        await skmConfigurationPage.domainTabCount(),
-        'Copying settings is only offered where a second domain exists',
-      ).toBeGreaterThan(1);
+      const domains = await skmConfigurationPage.domainNames();
 
-      const targetIndex = await skmConfigurationPage.domainIndexWithoutCredentials();
+      expect(domains.length, 'Copying settings is only offered where a second domain exists').toBeGreaterThan(1);
 
-      test.skip(targetIndex === -1, 'Every domain holds a client ID or secret that copying would erase for good');
+      const targetName = await skmConfigurationPage.domainWithoutCredentials();
 
-      const sourceIndex = targetIndex === 0 ? 1 : 0;
-      const targetName = await skmConfigurationPage.domainTabName(targetIndex);
+      if (!targetName) {
+        test.skip(true, 'Every domain holds a client ID or secret that copying would erase for good');
+        return;
+      }
 
-      await skmConfigurationPage.selectDomainTab(sourceIndex);
+      const sourceName = domains.find((domain) => domain !== targetName);
+
+      if (!sourceName) {
+        throw new Error(`No domain besides "${targetName}" is left to copy the settings from`);
+      }
+
+      await skmConfigurationPage.selectDomain(sourceName);
 
       const sourceSettings = await skmConfigurationPage.readSettings();
 
-      await skmConfigurationPage.selectDomainTab(targetIndex);
+      await skmConfigurationPage.selectDomain(targetName);
 
       const targetSettings = await skmConfigurationPage.readSettings();
 
@@ -142,13 +145,13 @@ test.describe('[administration] [functional] SKM settings are copied from one do
 
       await test.step(`Copying the source onto "${targetName}" reports the settings went through`, async () => {
         await skmConfigurationPage.open();
-        await skmConfigurationPage.selectDomainTab(sourceIndex);
+        await skmConfigurationPage.selectDomain(sourceName);
         await skmConfigurationPage.copySettingsTo(targetName);
         await skmConfigurationPage.assertSaveWasConfirmed();
       });
 
       await test.step('The target domain comes back with the settings of the source', async () => {
-        await skmConfigurationPage.selectDomainTab(targetIndex);
+        await skmConfigurationPage.selectDomain(targetName);
         await skmConfigurationPage.assertSettingsStored(sourceSettings);
       });
 

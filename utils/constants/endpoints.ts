@@ -2,15 +2,15 @@ import { URLS } from '@utils/env';
 
 // ACCOUNTS
 
-export const CSA_ACTIVITY_PATH = 'accounts/customer-support-activity';
-export const CSA_ACTIVITY_URL = `${URLS.api}/${CSA_ACTIVITY_PATH}`;
+export const CSA_ACTIVITY_URL = `${URLS.api}/accounts/customer-support-activity`;
 
 export const WIDGET_DATA_URL = `${URLS.api}/accounts/widget-data`;
 
 // CONFIGS
 
-export const CHAT_ANALYSIS_PATH = 'configs/chat-analysis';
-export const CHAT_ANALYSIS_URL = `${URLS.api}/${CHAT_ANALYSIS_PATH}`;
+export const CHAT_ANALYSIS_URL = `${URLS.api}/configs/chat-analysis`;
+export const CHAT_ANALYSIS_READ_PATH = 'configs/analysis/chat-analysis';
+export const CHAT_ANALYSIS_READ_URL = `${URLS.api}/${CHAT_ANALYSIS_READ_PATH}`;
 export const CHAT_ANALYSIS_TRANSFER_PATH = 'configs/transfer/chat-analysis';
 
 export const ORGANIZATION_WORKING_TIME_URL = `${URLS.api}/configs/organization-working-time`;

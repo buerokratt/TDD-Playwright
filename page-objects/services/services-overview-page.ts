@@ -2,6 +2,7 @@ import { Locator, Page, expect } from '@playwright/test';
 
 import { PaginatedDataTable } from '@page-objects/common';
 import { ACTION_TIMEOUT } from '@utils/constants';
+import { URLS } from '@utils/env';
 import { ExpectRowOptions, FindServiceRowOptions, RouteReadyOptions } from '@utils/interfaces';
 import { waitForServicesOverviewReady } from '@utils/waits';
 
@@ -57,6 +58,11 @@ export class ServicesOverviewPage {
   async waitForReady(options: RouteReadyOptions = {}): Promise<void> {
     await waitForServicesOverviewReady(this.page, options);
     await this.servicesTable.waitUntilReady(options);
+  }
+
+  async open(): Promise<void> {
+    await this.page.goto(URLS.admin + 'services/overview');
+    await this.waitForReady();
   }
 
   getServiceRow(serviceTitle: string): Locator {

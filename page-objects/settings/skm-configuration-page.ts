@@ -1,6 +1,13 @@
 import { Locator, Page, Response, expect } from '@playwright/test';
 
-import { CopyToDomainModal } from '@page-objects/common';
+import {
+  CopyToDomainModal,
+  DomainTabs,
+  Toasts,
+  assertTooltipIsOffered,
+  isSwitchOn,
+  setSwitch,
+} from '@page-objects/common';
 import { ACTION_TIMEOUT, SKM_CONFIG_PATH, SKM_FIELDS, SKM_TRANSFER_PATH } from '@utils/constants';
 import { URLS } from '@utils/env';
 import { RouteReadyOptions, SkmFormSettings, SkmSavedCredentials, StoredSkmSettings } from '@utils/interfaces';
@@ -12,8 +19,7 @@ export class SkmConfigurationPage {
   private readonly headingSkmConfiguration: Locator;
   private readonly textDescription: Locator;
 
-  private readonly domainTabs: Locator;
-  private readonly domainTabActive: Locator;
+  private readonly domainTabs: DomainTabs;
   private readonly buttonCopyToDomain: Locator;
   private readonly copyToDomain: CopyToDomainModal;
 
@@ -21,8 +27,7 @@ export class SkmConfigurationPage {
   private readonly noteClientSecretSaved: Locator;
 
   private readonly buttonSave: Locator;
-  private readonly toastList: Locator;
-  private readonly tooltip: Locator;
+  private readonly toasts: Toasts;
 
   constructor(page: Page) {
     this.page = page;
@@ -30,8 +35,7 @@ export class SkmConfigurationPage {
     this.headingSkmConfiguration = this.page.getByRole('heading', { name: 'SKM Configuration', exact: true });
     this.textDescription = this.page.getByText('Here it is possible to set SKM parameters.', { exact: true });
 
-    this.domainTabs = this.page.locator('main .domain-tab-selector__tab');
-    this.domainTabActive = this.page.locator('main .domain-tab-selector__tab--active');
+    this.domainTabs = new DomainTabs(this.page);
     this.buttonCopyToDomain = this.page.getByRole('button', { name: 'Copy to domain', exact: true });
     this.copyToDomain = new CopyToDomainModal(this.page, {
       button: this.buttonCopyToDomain,
@@ -48,8 +52,7 @@ export class SkmConfigurationPage {
     );
 
     this.buttonSave = this.page.getByRole('button', { name: 'Save', exact: true });
-    this.toastList = this.page.locator('ol.toast__list');
-    this.tooltip = this.page.getByRole('tooltip');
+    this.toasts = new Toasts(this.page);
   }
 
   async waitForReady(options: RouteReadyOptions = {}): Promise<void> {
@@ -61,7 +64,7 @@ export class SkmConfigurationPage {
 
     await this.page.goto(URLS.admin + 'chat/skm-configuration');
     await this.waitForReady();
-    await settingsLoaded;
+    await this.waitForSettingsShown(await settingsLoaded);
   }
 
   async assertPageHeadingAndDescriptionAreShown(): Promise<void> {
@@ -70,58 +73,44 @@ export class SkmConfigurationPage {
   }
 
   async assertDomainTabsAreShown(): Promise<void> {
-    await expect(this.domainTabs.first(), 'The page rendered no domain tab').toBeVisible();
-    await expect(this.domainTabActive, 'The domain tabs left no domain selected').toHaveCount(1);
+    await this.domainTabs.assertAreShown();
   }
 
-  async domainTabCount({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<number> {
-    await expect(this.domainTabs.first(), 'The page rendered no domain tab').toBeVisible({ timeout });
-
-    return this.domainTabs.count();
+  async domainNames(): Promise<string[]> {
+    return this.domainTabs.names();
   }
 
-  async domainTabName(index: number): Promise<string> {
-    return (await this.domainTabs.nth(index).innerText()).trim();
+  async selectDomain(domain: string): Promise<void> {
+    if (await this.domainTabs.isActive(domain)) {
+      return;
+    }
+
+    const settingsLoaded = this.settingsLoaded();
+
+    await this.domainTabs.select(domain);
+    await this.waitForSettingsShown(await settingsLoaded);
   }
 
-  async domainTabIndex(domainName: string): Promise<number> {
-    const index = (await this.domainTabs.allInnerTexts()).map((name) => name.trim()).indexOf(domainName);
+  async selectFirstDomain(): Promise<string> {
+    const [domain] = await this.domainNames();
 
-    expect(index, `The page rendered no domain tab named "${domainName}"`).toBeGreaterThan(-1);
+    await this.selectDomain(domain);
 
-    return index;
+    return domain;
   }
 
-  async selectDomainTab(index = 0, { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    const tab = this.domainTabs.nth(index);
-
-    await expect(tab, `The page rendered no domain tab at position ${index}`).toBeVisible({ timeout });
-
-    const settingsLoaded = this.settingsLoaded({ timeout });
-
-    await tab.click();
-    await expect(tab, 'The domain that was picked did not become the selected one').toHaveClass(
-      /domain-tab-selector__tab--active/,
-      { timeout },
-    );
-
-    await this.waitForSettingsShown(await settingsLoaded, { timeout });
-  }
-
-  async domainIndexWithoutCredentials(): Promise<number> {
-    const domains = await this.domainTabCount();
-
-    for (let index = 0; index < domains; index++) {
-      await this.selectDomainTab(index);
+  async domainWithoutCredentials(): Promise<string | undefined> {
+    for (const domain of await this.domainNames()) {
+      await this.selectDomain(domain);
 
       const { clientId, clientSecret } = await this.savedCredentials();
 
       if (!clientId && !clientSecret) {
-        return index;
+        return domain;
       }
     }
 
-    return -1;
+    return undefined;
   }
 
   async savedCredentials(): Promise<SkmSavedCredentials> {
@@ -132,14 +121,14 @@ export class SkmConfigurationPage {
   }
 
   async copySettingsTo(domainName: string): Promise<void> {
+    await this.toasts.markShown();
     await this.copyToDomain.copyTo(domainName);
   }
 
   async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(this.toastList, 'Saving the SKM settings raised no notification').toContainText(
-      'Updated Successfully',
-      { timeout },
-    );
+    await this.toasts.assertNewIsShown('Updated Successfully', 'Saving the SKM settings raised no notification', {
+      timeout,
+    });
   }
 
   async assertControlsAreShown(): Promise<void> {
@@ -152,7 +141,7 @@ export class SkmConfigurationPage {
       agentName: await this.field('Agent name').inputValue(),
       agentType: await this.field('Agent type').inputValue(),
       maxOutputTokens: await this.field('Maximum output tokens').inputValue(),
-      includeEndUserUrl: await this.isSwitchOn(this.field('Include current end-user URL as context in each request')),
+      includeEndUserUrl: await isSwitchOn(this.field('Include current end-user URL as context in each request')),
     };
   }
 
@@ -160,13 +149,11 @@ export class SkmConfigurationPage {
     await this.field('Agent name').fill(settings.agentName);
     await this.field('Agent type').fill(settings.agentType);
     await this.field('Maximum output tokens').fill(settings.maxOutputTokens);
-    await this.setSwitch(
-      this.field('Include current end-user URL as context in each request'),
-      settings.includeEndUserUrl,
-    );
+    await setSwitch(this.field('Include current end-user URL as context in each request'), settings.includeEndUserUrl);
   }
 
   async saveSettings(): Promise<void> {
+    await this.toasts.markShown();
     await this.buttonSave.click();
   }
 
@@ -182,7 +169,7 @@ export class SkmConfigurationPage {
   async assertFieldsAreShown(): Promise<void> {
     for (const label of SKM_FIELDS) {
       await expect(this.field(label), `The settings show no "${label}" field`).toBeVisible();
-      await this.assertTooltipIsOffered(label);
+      await this.assertTooltipIsOfferedFor(label);
     }
   }
 
@@ -208,16 +195,6 @@ export class SkmConfigurationPage {
     );
   }
 
-  private async setSwitch(toggle: Locator, on: boolean): Promise<void> {
-    await expect(async () => {
-      if ((await this.isSwitchOn(toggle)) !== on) {
-        await toggle.click();
-      }
-
-      expect(await this.isSwitchOn(toggle), 'The toggle kept the state it was clicked out of').toBe(on);
-    }).toPass({ timeout: ACTION_TIMEOUT });
-  }
-
   private async assertCredentialIsMasked(
     input: Locator,
     savedPlaceholder: string,
@@ -241,16 +218,12 @@ export class SkmConfigurationPage {
     await expect(savedNote, `No ${describedAs} is saved, yet the field says one is`).toBeHidden();
   }
 
-  private async assertTooltipIsOffered(label: string): Promise<void> {
-    await this.fieldRow(label).locator(':scope > span[data-state]').hover();
-    await expect(this.tooltip, `The "${label}" field carries no tooltip`).toBeVisible();
-
-    await this.page.keyboard.press('Escape');
-    await expect(this.tooltip, `The tooltip of the "${label}" field never closed`).toBeHidden();
-  }
-
-  private async isSwitchOn(toggle: Locator): Promise<boolean> {
-    return (await toggle.getAttribute('aria-checked')) === 'true';
+  private async assertTooltipIsOfferedFor(label: string): Promise<void> {
+    await assertTooltipIsOffered(
+      this.page,
+      this.fieldRow(label).locator(':scope > span[data-state]'),
+      `"${label}" field`,
+    );
   }
 
   private async settingsLoaded({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<Response> {

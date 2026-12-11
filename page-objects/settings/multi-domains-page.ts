@@ -1,5 +1,6 @@
 import { Locator, Page, Request, expect } from '@playwright/test';
 
+import { Toasts } from '@page-objects/common';
 import { ACTION_TIMEOUT, WIDGET_DOMAINS_PATH } from '@utils/constants';
 import { URLS } from '@utils/env';
 import { RouteReadyOptions, WidgetDomain } from '@utils/interfaces';
@@ -17,7 +18,7 @@ export class MultiDomainsPage {
 
   private readonly buttonAddNew: Locator;
   private readonly buttonSave: Locator;
-  private readonly toastList: Locator;
+  private readonly toasts: Toasts;
 
   constructor(page: Page) {
     this.page = page;
@@ -31,7 +32,7 @@ export class MultiDomainsPage {
 
     this.buttonAddNew = this.page.getByRole('button', { name: 'Add new', exact: true });
     this.buttonSave = this.page.getByRole('button', { name: 'Save', exact: true });
-    this.toastList = this.page.locator('ol.toast__list');
+    this.toasts = new Toasts(this.page);
   }
 
   async waitForReady(options: RouteReadyOptions = {}): Promise<void> {
@@ -95,11 +96,12 @@ export class MultiDomainsPage {
   }
 
   async saveDomains(): Promise<void> {
+    await this.toasts.markShown();
     await this.buttonSave.click();
   }
 
   async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(this.toastList, 'Saving the domains raised no notification').toContainText('Updated Successfully', {
+    await this.toasts.assertNewIsShown('Updated Successfully', 'Saving the domains raised no notification', {
       timeout,
     });
   }

@@ -1,6 +1,6 @@
 import { Locator, Page, expect } from '@playwright/test';
 
-import { PaginatedDataTable } from '@page-objects/common';
+import { PaginatedDataTable, Toasts } from '@page-objects/common';
 import {
   ACTION_TIMEOUT,
   CHAT_LOG_TIMEOUT,
@@ -33,7 +33,7 @@ export class HistoryPage {
   private readonly customerMessages: Locator;
   private readonly botMessages: Locator;
 
-  private readonly toastList: Locator;
+  private readonly toasts: Toasts;
 
   constructor(page: Page) {
     this.page = page;
@@ -52,7 +52,7 @@ export class HistoryPage {
     this.customerMessages = this.transcript.locator('.historical-chat__group--end-user .historical-chat__message-text');
     this.botMessages = this.transcript.locator('.historical-chat__group--buerokratt .historical-chat__message-text');
 
-    this.toastList = this.page.locator('ol.toast__list');
+    this.toasts = new Toasts(this.page);
   }
 
   async waitForReady(options: RouteReadyOptions = {}): Promise<void> {
@@ -138,15 +138,27 @@ export class HistoryPage {
   }
 
   async assertThemeWasSaved(options: RouteReadyOptions = {}): Promise<void> {
-    await this.assertToastReads('Theme selection has been saved.', options);
+    await this.toasts.assertNewIsShown(
+      'Theme selection has been saved.',
+      'The conversation raised no "Theme selection has been saved." notification',
+      options,
+    );
   }
 
   async assertResponseQualityWasSaved(options: RouteReadyOptions = {}): Promise<void> {
-    await this.assertToastReads('Response quality selection has been saved.', options);
+    await this.toasts.assertNewIsShown(
+      'Response quality selection has been saved.',
+      'The conversation raised no "Response quality selection has been saved." notification',
+      options,
+    );
   }
 
   async assertFollowUpActionWasSaved(options: RouteReadyOptions = {}): Promise<void> {
-    await this.assertToastReads('Follow-up action selection has been saved.', options);
+    await this.toasts.assertNewIsShown(
+      'Follow-up action selection has been saved.',
+      'The conversation raised no "Follow-up action selection has been saved." notification',
+      options,
+    );
   }
 
   async readAnalysisSelections(): Promise<ConversationAnalysis> {
@@ -266,6 +278,7 @@ export class HistoryPage {
       { timeout },
     );
 
+    await this.toasts.markShown();
     await select
       .locator('.select__options li')
       .filter({ has: this.page.getByText(value, { exact: true }) })
@@ -291,11 +304,5 @@ export class HistoryPage {
     }
 
     await this.chooseAnalysisValue(index, value);
-  }
-
-  private async assertToastReads(message: string, { timeout = ACTION_TIMEOUT }: RouteReadyOptions): Promise<void> {
-    await expect(this.toastList, `The conversation raised no "${message}" notification`).toContainText(message, {
-      timeout,
-    });
   }
 }

@@ -1,15 +1,17 @@
 import { Page, expect } from '@playwright/test';
 
-import { CHAT_ANALYSIS_LABEL_SECTIONS, CHAT_ANALYSIS_URL } from '@utils/constants';
+import { CHAT_ANALYSIS_LABEL_SECTIONS, CHAT_ANALYSIS_READ_URL, CHAT_ANALYSIS_URL } from '@utils/constants';
 import { AdminFixtures, ChatAnalysisConfig, ChatAnalysisDomainSnapshot } from '@utils/interfaces';
 
 import { asUniqueNames } from './shared-helpers';
 
 type Labels = string | string[];
 type LabelsResolver = Labels | (() => Labels | Promise<Labels>);
+type ChatAnalysisSnapshotResolver = () => ChatAnalysisDomainSnapshot | undefined;
+type DomainNameResolver = () => string | undefined;
 
 export async function readChatAnalysisConfig(page: Page, domainId: string): Promise<ChatAnalysisConfig> {
-  const response = await page.request.get(CHAT_ANALYSIS_URL, { params: { domain: domainId } });
+  const response = await page.request.get(CHAT_ANALYSIS_READ_URL, { params: { domain: domainId } });
 
   expect(
     response.ok(),
@@ -21,7 +23,7 @@ export async function readChatAnalysisConfig(page: Page, domainId: string): Prom
   return config;
 }
 
-export function chatAnalysisConfigRestore(resolveSnapshot: () => ChatAnalysisDomainSnapshot | undefined) {
+export function chatAnalysisConfigRestore(resolveSnapshot: ChatAnalysisSnapshotResolver) {
   return async ({ page }: { page: Page }): Promise<void> => {
     const snapshot = resolveSnapshot();
 
@@ -40,16 +42,17 @@ export function chatAnalysisConfigRestore(resolveSnapshot: () => ChatAnalysisDom
   };
 }
 
-export function chatAnalysisCleanup(resolveLabels: LabelsResolver) {
+export function chatAnalysisCleanup(resolveDomain: DomainNameResolver, resolveLabels: LabelsResolver) {
   return async ({ chatAnalysisPage }: Pick<AdminFixtures, 'chatAnalysisPage'>): Promise<void> => {
+    const domain = resolveDomain();
     const labels = asUniqueNames(typeof resolveLabels === 'function' ? await resolveLabels() : resolveLabels);
 
-    if (!labels.length) {
+    if (!domain || !labels.length) {
       return;
     }
 
     await chatAnalysisPage.open();
-    await chatAnalysisPage.selectDomainTab();
+    await chatAnalysisPage.selectDomain(domain);
     await chatAnalysisPage.enableAnalysis();
 
     let removedAny = false;
