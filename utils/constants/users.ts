@@ -1,4 +1,5 @@
 export const ADMIN_PERSONAL_CODE = '60001017869';
+export const ADMIN_PHONE_NUMBER = '68000769';
 
 export const USERS_TABLE_COLUMNS = [
   'Name',

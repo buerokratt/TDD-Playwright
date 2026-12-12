@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test';
 import { TEST_DIR, TEST_RESULTS_DIR, TEST_TIMEOUT, VIEWPORT } from '@utils/constants';
 import { URLS } from '@utils/env';
 
-import { AUTH_PROJECT, BROWSER_PROJECTS, DESKTOP_CHROME_WITH_AUTH } from './playwright.browsers';
+import { AUTH_PROJECT, PROJECTS } from './playwright.browsers';
 
 const inCI = !!process.env.CI;
 
@@ -22,9 +22,5 @@ export default defineConfig({
     video: { mode: 'retain-on-failure', size: VIEWPORT },
     trace: 'retain-on-failure',
   },
-  projects: [
-    AUTH_PROJECT,
-    { name: 'setup', testMatch: '**/working-time.setup.ts', use: DESKTOP_CHROME_WITH_AUTH, dependencies: ['auth'] },
-    ...BROWSER_PROJECTS,
-  ],
+  projects: [AUTH_PROJECT, ...PROJECTS],
 });

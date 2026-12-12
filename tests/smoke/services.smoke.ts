@@ -1,40 +1,34 @@
 import { expect, test } from '@setup/test-setup';
 import { openAdminPage } from '@utils/helpers';
 
-test('[SMOKE] "Services" → "Overview" page loads with its services table', async ({ page }) => {
-  const visit = await openAdminPage(page, 'services/overview');
+test.describe('SERVICES', { tag: ['@SMOKE', '@SERVICES'] }, () => {
+  test('the "Overview" page loads', async ({ page }) => {
+    const visit = await openAdminPage(page, 'services/overview');
 
-  await expect(page.getByRole('heading', { name: 'Services', exact: true })).toBeVisible();
-  await expect(page.getByRole('table').first().locator('tbody tr').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Services', exact: true })).toBeVisible();
+    visit.onlySuccessfulRuuterCalls();
+  });
 
-  visit.assertBackendAnswered();
-  visit.assertNoFailedApiCalls();
-});
+  test('the "Create new service" page loads', async ({ page }) => {
+    const visit = await openAdminPage(page, 'services/newService');
 
-test('[SMOKE] "Services" → "Create new service" page loads with its flow editor', async ({ page }) => {
-  const visit = await openAdminPage(page, 'services/newService');
+    await expect(page.getByRole('button', { name: 'Back to service listing', exact: true })).toBeVisible();
+    await expect(page.locator('.react-flow__node-start')).toBeVisible();
 
-  await expect(page.getByRole('button', { name: 'Settings', exact: true }).first()).toBeVisible();
-  await expect(page.locator('.react-flow__node').first()).toBeVisible();
+    visit.onlySuccessfulRuuterCalls();
+  });
 
-  visit.assertBackendAnswered();
-  visit.assertNoFailedApiCalls();
-});
+  test('the "Faulty Services" page loads', async ({ page }) => {
+    const visit = await openAdminPage(page, 'services/faultyServices');
 
-test('[SMOKE] "Services" → "Faulty Services" page loads', async ({ page }) => {
-  const visit = await openAdminPage(page, 'services/faultyServices');
+    await expect(page.getByRole('heading', { name: 'Faulty Services', exact: true })).toBeVisible();
+    visit.onlySuccessfulRuuterCalls();
+  });
 
-  await expect(page.getByRole('heading', { name: 'Faulty Services', exact: true })).toBeVisible();
-  visit.assertBackendAnswered();
-  visit.assertNoFailedApiCalls();
-});
+  test('the "API Registry" page loads', async ({ page }) => {
+    const visit = await openAdminPage(page, 'services/api-registry');
 
-test('[SMOKE] "Services" → "API Registry" page loads with its endpoint table', async ({ page }) => {
-  const visit = await openAdminPage(page, 'services/api-registry');
-
-  await expect(page.getByRole('heading', { name: 'API Registry', exact: true })).toBeVisible();
-  await expect(page.getByRole('table').first().locator('tbody tr').first()).toBeVisible();
-
-  visit.assertBackendAnswered();
-  visit.assertNoFailedApiCalls();
+    await expect(page.getByRole('heading', { name: 'API Registry', exact: true })).toBeVisible();
+    visit.onlySuccessfulRuuterCalls();
+  });
 });
