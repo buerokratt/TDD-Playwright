@@ -7,6 +7,6 @@ export default defineConfig({
   ...baseConfig,
   projects: [
     AUTH_PROJECT,
-    { name: 'seed', testMatch: '**/*.seed.ts', use: DESKTOP_CHROME_WITH_AUTH, dependencies: ['auth'] },
+    { name: 'SEED', testMatch: '**/*.seed.ts', use: DESKTOP_CHROME_WITH_AUTH, dependencies: ['AUTH'] },
   ],
 });

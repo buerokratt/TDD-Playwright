@@ -1,6 +1,8 @@
 /** The budget for one test: what a project's `timeout` gives a single test to finish in. */
 export const TEST_TIMEOUT = 120000;
 
+export const TARA_TO_LANDING_TIMEOUT = 60000;
+
 /** How long one interaction with the admin may take to land, and the cap on a flow's action. */
 export const ACTION_TIMEOUT = 15000;
 

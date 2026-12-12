@@ -1,3 +1,4 @@
+export * from './admin-page';
 export * from './anonymizer-test-helpers';
 export * from './chat-analysis-test-helpers';
 export * from './conversation-analysis-test-helpers';
@@ -8,5 +9,4 @@ export * from './office-opening-hours-test-helpers';
 export * from './service-test-helpers';
 export * from './session-length-test-helpers';
 export * from './skm-configuration-test-helpers';
-export * from './smoke-helpers';
 export * from './users-test-helpers';

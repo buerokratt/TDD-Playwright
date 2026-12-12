@@ -62,8 +62,9 @@ For current counts and detailed suite breakdown, see [`docs/coverage.md`](docs/c
 ├── .github/workflows/          # CI workflows
 ├── docker-compose.yml
 ├── Dockerfile
-├── playwright.config.js
-├── playwright.config.api.js
+├── playwright.config.ts
+├── playwright.browsers.ts
+├── playwright.seed.config.ts
 └── package.json
 ```
 
@@ -80,17 +81,16 @@ The Playwright UI configuration supports two environments:
 
 The default environment is resolved from `ENV`, with a fallback to `test` inside the config.
 
-Base URLs are defined centrally in `playwright.config.js`.
+Base URLs live in `utils/env/urls.ts`. `playwright.config.ts` sets `baseURL` to `URLS.admin`.
 
-### Projects in `playwright.config.js`
+### Projects in `playwright.config.ts`
 
 The repository currently defines these Playwright projects:
 
-- `auth`
-- `setup`
-- `<suite>-<browser>`, where suite is `smoke`, `flow`, `tests` or `widget` and browser is `chromium`, `firefox` or `webkit` (e.g. `smoke-chromium`, `tests-webkit`)
+- `AUTH`, which logs in and writes the stored session
+- `<SUITE>-<BROWSER>`, the suite and browser in capitals: `SMOKE`, `TESTS`, `WIDGET`, or `FLOW`, and `CHROMIUM`, `FIREFOX`, or `WEBKIT` (e.g. `SMOKE-CHROMIUM`, `TESTS-WEBKIT`)
 
-The API suite also has a separate Playwright configuration in `playwright.config.api.js`.
+Suite projects depend on `AUTH`. `WIDGET` also depends on `TESTS`, and `FLOW` depends on `WIDGET`. `SEED` is defined in `playwright.seed.config.ts`, not in the main config.
 
 ---
 
@@ -123,13 +123,13 @@ How implementation is done in this repository:
 - Shared setup logic lives under `tests/.setup/`
 - Admin authentication state is stored under `tests/admin/.auth/`
 - Translation-related setup exists under `tests/admin/.translation/`
-- Main UI suite runs with **4 workers in CI** and **50% of available workers locally** by default
+- Main UI suite runs with **4 workers in CI** and **2 workers locally**. `WIDGET` and `FLOW` use 1 worker
 - API Playwright config runs with **single-worker execution in CI**
 
 Shared test infrastructure includes:
 
 - environment URL resolution in `utils/env/urls.js`
-- route-aware page readiness waits in `utils/waits/admin-page-ready.js`
+- page landmark waits in `utils/waits/admin-page-ready.ts`
 - deterministic service test data in `utils/test-data/service-data.js`
 - paginated admin table helpers in `page-objects/common/paginated-data-table.js`
 - service-specific helper utilities in `tests/admin/services/service-test-helpers.js`
@@ -141,10 +141,10 @@ Shared test infrastructure includes:
 The Playwright planner, generator and healer agents are not committed: each developer generates them for the agent tool they use.
 
 ```bash
-npx playwright init-agents --loop=claude -c playwright.seed.config.ts --project=seed
+npx playwright init-agents --loop=claude -c playwright.seed.config.ts --project=SEED
 ```
 
-`--loop` also takes `codex`, `copilot`, `opencode` and `vscode`. For Claude Code the command writes `.claude/agents/` and `.mcp.json`, both git-ignored. The `seed` project lives in `playwright.seed.config.ts`, apart from the suite, and points the agents at `tests/.setup/admin.seed.ts`, which opens the admin with the stored session.
+`--loop` also takes `codex`, `copilot`, `opencode` and `vscode`. For Claude Code the command writes `.claude/agents/` and `.mcp.json`, both git-ignored. The `SEED` project lives in `playwright.seed.config.ts`, apart from the suite, and points the agents at `tests/.setup/logged-in-admin.seed.ts`, which opens the admin with the stored session.
 
 `init-agents` writes the MCP configuration without the custom `--config` path, so add it to the server's `args` in `.mcp.json` by hand:
 

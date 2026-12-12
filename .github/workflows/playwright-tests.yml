@@ -15,15 +15,15 @@ on:
         type: choice
         required: true
         options:
-          - smoke-chromium
-          - smoke-firefox
-          - smoke-webkit
-          - tests-chromium
-          - widget-chromium
-          - flow-chromium
-          - '*-chromium'
-          - '*-firefox'
-          - '*-webkit'
+          - SMOKE-CHROMIUM
+          - SMOKE-FIREFOX
+          - SMOKE-WEBKIT
+          - TESTS-CHROMIUM
+          - WIDGET-CHROMIUM
+          - FLOW-CHROMIUM
+          - '*-CHROMIUM'
+          - '*-FIREFOX'
+          - '*-WEBKIT'
   pull_request:
     paths:
       - .github/workflows/playwright-tests.yml
@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 30
     env:
       ENV: ${{ inputs.environment || 'stage' }}
-      PROJECT: ${{ inputs.project || 'smoke-chromium' }}
+      PROJECT: ${{ inputs.project || 'SMOKE-CHROMIUM' }}
       CI: true
     steps:
       - uses: actions/checkout@v5

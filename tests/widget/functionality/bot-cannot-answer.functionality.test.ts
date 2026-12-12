@@ -1,5 +1,5 @@
 import { test } from '@setup/test-setup';
-import { CSA_UNAVAILABLE } from '@utils/constants';
+import { CSA_AVAILABLE_ALL_TIME, CSA_UNAVAILABLE } from '@utils/constants';
 import { URLS } from '@utils/env';
 
 test.describe(
@@ -74,26 +74,28 @@ test.describe(
     }) => {
       const redirectMessage = await officeOpeningHoursPage.redirectIfBotCannotAnswerMessage();
 
-      await test.step('The operator is present before the customer writes', async () => {
-        await header.ensureCsaPresent();
-      });
+      await officeOpeningHoursPage.whileSettingsAre(CSA_AVAILABLE_ALL_TIME, async () => {
+        await test.step('The operator is present before the customer writes', async () => {
+          await header.ensureCsaPresent();
+        });
 
-      await test.step('The customer asks for an operator', async () => {
-        await customerPage.goto(URLS.customer);
-        await widgetPage.openChat();
-        await widgetPage.requestCsa();
-      });
+        await test.step('The customer asks for an operator', async () => {
+          await customerPage.goto(URLS.customer);
+          await widgetPage.openChat();
+          await widgetPage.requestCsa();
+        });
 
-      await test.step('The widget shows the configured redirect notice with Yes and No', async () => {
-        await widgetPage.expectForwardingPromptShown(redirectMessage);
-      });
+        await test.step('The widget shows the configured redirect notice with Yes and No', async () => {
+          await widgetPage.expectForwardingPromptShown(redirectMessage);
+        });
 
-      await test.step('Yes hands the chat over to the back office', async () => {
-        await widgetPage.confirmForwarding();
-      });
+        await test.step('Yes hands the chat over to the back office', async () => {
+          await widgetPage.confirmForwarding();
+        });
 
-      await test.step('The chat notes that the conversation went to the back office', async () => {
-        await widgetPage.expectForwardedToBackOfficeNoteShown();
+        await test.step('The chat notes that the conversation went to the back office', async () => {
+          await widgetPage.expectForwardedToBackOfficeNoteShown();
+        });
       });
     });
 
@@ -105,27 +107,29 @@ test.describe(
     }) => {
       const redirectMessage = await officeOpeningHoursPage.redirectIfBotCannotAnswerMessage();
 
-      await test.step('The operator is present before the customer writes', async () => {
-        await header.ensureCsaPresent();
-      });
+      await officeOpeningHoursPage.whileSettingsAre(CSA_AVAILABLE_ALL_TIME, async () => {
+        await test.step('The operator is present before the customer writes', async () => {
+          await header.ensureCsaPresent();
+        });
 
-      await test.step('The customer asks for an operator', async () => {
-        await customerPage.goto(URLS.customer);
-        await widgetPage.openChat();
-        await widgetPage.requestCsa();
-      });
+        await test.step('The customer asks for an operator', async () => {
+          await customerPage.goto(URLS.customer);
+          await widgetPage.openChat();
+          await widgetPage.requestCsa();
+        });
 
-      await test.step('The widget shows the configured redirect notice with Yes and No', async () => {
-        await widgetPage.expectForwardingPromptShown(redirectMessage);
-      });
+        await test.step('The widget shows the configured redirect notice with Yes and No', async () => {
+          await widgetPage.expectForwardingPromptShown(redirectMessage);
+        });
 
-      await test.step('No drops the prompt and leaves the message box open', async () => {
-        await widgetPage.declineForwarding();
-        await widgetPage.expectChatContinuesAfterForwardingPrompt(redirectMessage);
-      });
+        await test.step('No drops the prompt and leaves the message box open', async () => {
+          await widgetPage.declineForwarding();
+          await widgetPage.expectChatContinuesAfterForwardingPrompt(redirectMessage);
+        });
 
-      await test.step('The chat notes that the conversation goes on with the bot', async () => {
-        await widgetPage.expectContinueConversationNoteShown();
+        await test.step('The chat notes that the conversation goes on with the bot', async () => {
+          await widgetPage.expectContinueConversationNoteShown();
+        });
       });
     });
   },

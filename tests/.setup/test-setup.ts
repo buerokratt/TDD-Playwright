@@ -1,4 +1,4 @@
-import { test as base, expect } from '@playwright/test';
+import { expect, test as playwright } from '@playwright/test';
 
 import { ActiveChatsPage, HistoryPage, PendingChatsPage, UnansweredChatsPage } from '@page-objects/chats';
 import { Header, SideMenu } from '@page-objects/menu';
@@ -14,23 +14,13 @@ import {
   UsersPage,
 } from '@page-objects/settings';
 import { WidgetPage } from '@page-objects/widget';
-import { ACTION_TIMEOUT } from '@utils/constants';
 import { seedEnglishLocale } from '@utils/helpers';
 import { AdminFixtures, CustomerFixtures } from '@utils/interfaces';
-import { waitForRouteReady } from '@utils/waits';
 
-export const test = base.extend<AdminFixtures & CustomerFixtures>({
+export const test = playwright.extend<AdminFixtures & CustomerFixtures>({
   page: async ({ page }, use) => {
     const originalGoto = page.goto.bind(page);
-
-    page.goto = async (url, options = {}) => {
-      const result = await originalGoto(url, {
-        waitUntil: 'domcontentloaded',
-        ...options,
-      });
-      await waitForRouteReady(page, url, { timeout: options.timeout ?? ACTION_TIMEOUT });
-      return result;
-    };
+    page.goto = async (url, options = {}) => originalGoto(url, { waitUntil: 'domcontentloaded', ...options });
 
     await use(page);
   },
@@ -51,13 +41,13 @@ export const test = base.extend<AdminFixtures & CustomerFixtures>({
   anonymizerPage: async ({ page }, use) => use(new AnonymizerPage(page)),
   multiDomainsPage: async ({ page }, use) => use(new MultiDomainsPage(page)),
   customerPage: async ({ browser }, use) => {
-    const context = await browser.newContext();
+    const newContext = await browser.newContext();
 
     try {
-      await seedEnglishLocale(context);
-      await use(await context.newPage());
+      await seedEnglishLocale(newContext);
+      await use(await newContext.newPage());
     } finally {
-      await context.close();
+      await newContext.close();
     }
   },
   widgetPage: async ({ customerPage }, use) => use(new WidgetPage(customerPage)),
