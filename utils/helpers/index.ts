@@ -7,7 +7,6 @@ export * from './locale';
 export * from './logged-in-user';
 export * from './multi-domains-test-helpers';
 export * from './office-opening-hours-test-helpers';
-export * from './service-test-helpers';
 export * from './session-length-test-helpers';
 export * from './skm-configuration-test-helpers';
 export * from './users-test-helpers';

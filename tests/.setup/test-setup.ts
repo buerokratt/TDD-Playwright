@@ -2,7 +2,6 @@ import { expect, test as playwright } from '@playwright/test';
 
 import { ActiveChatsPage, HistoryPage, PendingChatsPage, UnansweredChatsPage } from '@page-objects/chats';
 import { Header, SideMenu } from '@page-objects/menu';
-import { NewServicePage, ServicesOverviewPage } from '@page-objects/services';
 import {
   AnonymizerPage,
   ChatAnalysisPage,
@@ -30,8 +29,6 @@ export const test = playwright.extend<AdminFixtures & CustomerFixtures>({
   activeChatsPage: async ({ page }, use) => use(new ActiveChatsPage(page)),
   pendingChatsPage: async ({ page }, use) => use(new PendingChatsPage(page)),
   historyPage: async ({ page }, use) => use(new HistoryPage(page)),
-  servicesOverviewPage: async ({ page }, use) => use(new ServicesOverviewPage(page)),
-  newServicePage: async ({ page }, use) => use(new NewServicePage(page)),
   usersPage: async ({ page }, use) => use(new UsersPage(page)),
   chatAnalysisPage: async ({ page }, use) => use(new ChatAnalysisPage(page)),
   officeOpeningHoursPage: async ({ page }, use) => use(new OfficeOpeningHoursPage(page)),

@@ -21,8 +21,6 @@ The GitHub workflow sets `CI`. With `CI` set, the suite uses 4 workers. A local 
 `npm test` runs every project on the stand `ENV` already has. `npm run test:test` and `npm run test:stage` set the stand, then do the same. `npm run test:test:chromium` is the test stand in Chromium only. The same ending exists for Firefox, WebKit, and for `test:stage`.
 
 ```bash
-npm run test:test
-npm run test:stage
 npm run test:test:chromium
 ```
 
@@ -30,14 +28,14 @@ npm run test:test:chromium
 
 ```bash
 npm run test:test -- --project=SMOKE-CHROMIUM
-npm run test:test -- --project=TESTS-CHROMIUM tests/admin/services
+npm run test:test -- --project=TESTS-CHROMIUM tests/admin/administration
 ```
 
-`lint:check` and `format:check` fail when they find a problem. `lint:fix` and `format:fix` rewrite the files.
+`format:check` and `lint:check` fail when they find a problem. `format:fix` and `lint:fix` rewrite the files.
 
 ```bash
-npm run lint:check
 npm run format:check
+npm run lint:check
 ```
 
 Failed test leaves a screenshot, a video, and a trace in `test-results/`. The HTML report is written to `playwright-report/`.
@@ -58,8 +56,8 @@ docker compose exec playwright npx playwright test
 # EXAMPLES
 docker compose exec playwright npx playwright test --project SMOKE-CHROMIUM
 docker compose exec playwright npx playwright test tests/smoke
-docker compose exec playwright npx playwright test tests/admin/services
-docker compose exec playwright npx playwright test -g "Create service"
+docker compose exec playwright npx playwright test tests/admin/administration
+docker compose exec playwright npx playwright test -g "Session length"
 docker compose exec -e ENV=stage playwright npx playwright test --project TESTS-CHROMIUM
 
 # STOP

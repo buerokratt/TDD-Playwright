@@ -44,30 +44,6 @@ export async function waitForHistoryReady(
   ).toBeVisible({ timeout });
 }
 
-export async function waitForServicesOverviewReady(
-  page: Page,
-  { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {},
-): Promise<void> {
-  const heading = page.getByRole('heading', { name: 'Services', exact: true });
-  const createButton = page.getByRole('button', { name: 'Create new service', exact: true });
-  const table = page.getByTestId('services-table').or(page.locator('table.data-table')).or(page.locator('table'));
-
-  await expect(
-    heading.or(createButton).or(table).first(),
-    'Services overview rendered neither its heading, its create button nor a services table',
-  ).toBeVisible({ timeout });
-}
-
-export async function waitForNewServiceReady(
-  page: Page,
-  { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {},
-): Promise<void> {
-  const header = page.locator('header.header').first().or(page.locator('header').first());
-
-  await expect(header).toBeVisible({ timeout });
-  await expect(page.locator('.react-flow__node').first()).toBeVisible({ timeout });
-}
-
 export async function waitForUsersReady(
   page: Page,
   { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {},

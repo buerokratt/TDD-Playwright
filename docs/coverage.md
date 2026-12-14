@@ -6,8 +6,7 @@ This document reflects the **current repository test coverage** based on the tes
 
 The repository currently contains:
 
-- **about 60 active Playwright tests**
-- **1 skipped end-to-end flow** (`tests/e2e/services/service-creation.flow.js`)
+- **about 94 active Playwright tests**, plus one skipped smoke test
 - coverage centered on **functional and page-level validation**, not instrumented code coverage
 
 Counts in this document are intentionally approximate and based on the current repository test files. They may drift slightly as tests are added, removed, or reorganized.
@@ -28,27 +27,27 @@ It does **not** yet mean Istanbul/nyc-style source-code coverage percentages.
 
 ## Coverage breakdown by suite
 
-| Area                    |                          Active tests | Notes                                                                                                  |
-| ----------------------- | ------------------------------------: | ------------------------------------------------------------------------------------------------------ |
-| Admin services UI tests |                              about 15 | Deepest coverage area in the repository                                                                |
-| API smoke tests         |                              about 17 | Verifies critical admin, analytics, and chat pages load without visible API errors                     |
-| General smoke tests     |                              about 28 | Broad page-level coverage across admin, analytics, chats, landing page, services, and training         |
-| E2E flow tests          |            about 1 active + 1 skipped | Chat flow is active; service creation flow exists separately but is skipped                            |
-| Widget coverage         | no standalone suite currently present | Widget behavior is referenced in some flows, but not as a dedicated test directory in the current tree |
-| **Total**               |                          **about 60** | Approximate current active Playwright tests                                                            |
+| Area                    | Active tests | Notes                                                                                           |
+| ----------------------- | -----------: | ----------------------------------------------------------------------------------------------- |
+| Administration UI tests |     about 55 | Visibility and functionality for administration settings                                        |
+| Conversation analysis   |      about 1 | One functional check of conversation analysis                                                   |
+| Smoke tests             |     about 21 | Page-level checks for administration, analytics, conversations, and the landing page            |
+| Widget tests            |     about 14 | Customer-widget prompts for working hours, an absent operator, an idle session, and a stuck bot |
+| E2E flow tests          |      about 3 | Routed chat, an unavailable operator, and anonymous recording                                   |
+| **Total**               | **about 94** | Approximate current active Playwright tests. One conversations smoke test is skipped.           |
 
 ## Detailed coverage by folder
 
-### `tests/smoke/` — about 28 tests
+### `tests/smoke/` — about 22 tests, one skipped
 
 Current smoke coverage includes:
 
-- **admin**: 8 tests
-- **analytics**: 4 tests
-- **chats**: 5 tests
+- **administration**: 13 tests
+- **analytics**: 3 tests
+- **conversations**: 5 tests, one of them skipped
 - **landing page**: 1 test
-- **services**: 3 tests
-- **training**: 7 tests
+
+Each smoke test opens a page, checks a landmark, and fails if a Ruuter call failed.
 
 Purpose of this suite:
 
@@ -56,116 +55,55 @@ Purpose of this suite:
 - confirm major menus/pages remain reachable
 - catch broad regressions quickly
 
-## `tests/admin/services/` — about 15 tests
+## `tests/admin/administration/` — about 55 tests
 
-This is the most mature and detailed part of the repository.
-
-### Visibility coverage
-
-Covered areas include:
-
-- services overview page
-- base service canvas elements
-- define node elements
-- multichoice node elements
-- condition node elements
-- client message node
-- dynamic choice node
-- OpenAPI creation visibility flow
-
-### Functionality coverage
-
-Covered areas include:
-
-- creating a new service
-- editing and saving service name/content
-- service confirmation behavior
-- confirmation-disabled behavior
-- title-required validation before save succeeds
-- client message configuration behavior
-- negative-path validation
-- cleanup/delete flows for created services in several tests
-
-## `tests/api/smoke/` — about 17 tests
-
-API smoke coverage currently checks that important pages load without visible API errors.
-
-### Admin API smoke
-
-Covered pages:
+Visibility and functionality coverage for:
 
 - users
-- chatbot settings
-- welcome message
-- appearance
-- emergency notices
-- feedback settings
-- working time
+- chat analysis
+- office opening hours
 - session length
+- SKM configuration
+- conversation deletion
+- anonymizer
+- multi-domains
 
-### Analytics API smoke
+Chatbot settings, the welcome message, appearance, emergency notices, and feedback are covered by smoke only.
 
-Covered pages:
+## `tests/admin/conversations/` — about 1 test
 
-- analytics overview
-- chats analytics
-- feedback analytics
-- advisors analytics
+- conversation analysis
 
-### Chats API smoke
+## `tests/widget/` — about 14 tests
 
-Covered pages:
+- outside working hours
+- the bot cannot answer
+- an idle session
+- an absent customer-service operator
 
-- home page
-- unanswered chats
-- active chats
-- pending chats
-- chat history
+## `tests/e2e/` — about 3 tests
 
-## `tests/e2e/` — about 1 active test + 1 skipped flow
-
-### Active
-
-- chat flow end-to-end test
-
-### Skipped
-
-- service creation end-to-end flow
-
-The skipped service flow shows intended future coverage for:
-
-- intents
-- model training
-- service creation
-- service activation flow
-
-## Widget coverage
-
-There is currently **no dedicated standalone widget test directory** in the repository.
-
-Widget-related behavior still appears indirectly in the active chat E2E flow and in some admin-side service scenarios, but not as a standalone widget suite.
+- a routed chat carries messages both ways
+- the widget offers no operator while the operator is unavailable
+- anonymous recording anonymizes the customer message in the chat log
 
 ## Functional areas covered
 
 ### Strongest current coverage
 
-- Services admin UI
-- Core smoke coverage across main navigation areas
-- API error smoke coverage
+- Administration settings, in visibility and functionality tests
+- Smoke coverage across administration, analytics, conversations, and the landing page
 
 ### Moderate current coverage
 
-- Chat flow
-- Training page reachability via smoke tests
-- limited widget-related coverage through broader flows
+- Widget prompts for working hours, an absent operator, an idle session, and a stuck bot
+- Chat flows, including anonymous recording
 
 ### Light or incomplete coverage
 
-- training feature behavior beyond basic smoke checks
-- richer widget interaction scenarios
-- broader end-to-end multi-area flows
-- workflow/config validation for GitHub Actions and Docker setup
-- non-services admin functional areas
+- chatbot settings pages that only have smoke checks
+- broader end-to-end flows that cross several areas
+- workflow and config validation for GitHub Actions and Docker setup
 
 ## What is currently not covered by code coverage tooling
 
@@ -182,15 +120,12 @@ To add that in the future, the project would need an instrumentation/reporting l
 
 Today, the safest way to read repository coverage is:
 
-- **broad smoke coverage** across major product areas
-- **deep functional coverage** in the admin Services module
-- **targeted API smoke validation** for key pages
-- **limited but present E2E coverage, with no dedicated widget suite currently present**
+- **broad smoke coverage** across administration, analytics, conversations, and the landing page
+- **functional coverage** of administration settings and the widget
+- **a small set of chat end-to-end flows**
 
 ## Suggested next coverage improvements
 
 1. Add real source-code coverage instrumentation if percentage-based coverage is needed.
-2. Expand training functionality tests beyond smoke validation.
-3. Add more widget behavioral and conversation-path tests.
-4. Unskip and stabilize the service creation E2E flow.
-5. Add broader cross-module flows that combine training, services, chats, and widget behavior.
+2. Add functionality tests for the chatbot settings pages that only have smoke checks.
+3. Add broader flows that combine chats, administration settings, and the widget.

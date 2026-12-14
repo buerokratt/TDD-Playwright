@@ -7,8 +7,6 @@ export class SideMenu {
 
   private readonly buttonAnalytics: Locator;
 
-  private readonly buttonServices: Locator;
-
   private readonly buttonAdministration: Locator;
 
   private readonly buttonCollapseAll: Locator;
@@ -19,8 +17,6 @@ export class SideMenu {
     this.buttonConversations = this.page.getByRole('button', { name: 'Conversations' });
 
     this.buttonAnalytics = this.page.getByRole('button', { name: 'Analytics' });
-
-    this.buttonServices = this.page.getByRole('button', { name: 'Services' });
 
     this.buttonAdministration = this.page.getByRole('button', { name: 'Administration' });
 
@@ -33,10 +29,6 @@ export class SideMenu {
 
   async assertAnalyticsButtonVisible(): Promise<void> {
     await expect(this.buttonAnalytics).toBeVisible();
-  }
-
-  async assertServicesButtonVisible(): Promise<void> {
-    await expect(this.buttonServices).toBeVisible();
   }
 
   async assertAdministrationButtonVisible(): Promise<void> {
