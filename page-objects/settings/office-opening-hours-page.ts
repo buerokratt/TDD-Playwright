@@ -269,12 +269,8 @@ export class OfficeOpeningHoursPage {
     }).toPass({ timeout: ACTION_TIMEOUT });
   }
 
-  async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown(
-      'Updated Successfully',
-      'Updating the opening hours raised no new notification',
-      { timeout },
-    );
+  async assertSaveWasConfirmed(): Promise<void> {
+    await this.toasts.expectNewShown('Updated Successfully', 'Updating the opening hours raised no new notification');
   }
 
   private async settingsLoaded(

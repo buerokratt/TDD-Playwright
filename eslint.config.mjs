@@ -68,7 +68,10 @@ export default [
       'playwright/no-wait-for-selector': 'off',
       'playwright/no-wait-for-timeout': 'off',
       'playwright/prefer-comparison-matcher': 'warn',
-      'playwright/prefer-ending-with-an-expect': ['warn', { assertFunctionNames: ['onlySuccessfulRuuterCalls'] }],
+      'playwright/prefer-ending-with-an-expect': [
+        'warn',
+        { assertFunctionNames: ['onlySuccessfulRuuterCalls'], assertFunctionPatterns: ['^expect'] },
+      ],
       'playwright/prefer-equality-matcher': 'warn',
       'playwright/prefer-native-locators': 'warn',
       'playwright/prefer-to-be': 'warn',

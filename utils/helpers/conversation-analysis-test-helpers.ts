@@ -1,19 +1,6 @@
-import { Page, expect } from '@playwright/test';
-
-import { USER_INFO_URL } from '@utils/constants';
 import { AdminFixtures, AnalysedConversation } from '@utils/interfaces';
 
 type AnalysedConversationResolver = () => AnalysedConversation | undefined;
-
-export async function readUserDisplayName(page: Page): Promise<string> {
-  const response = await page.request.get(USER_INFO_URL);
-
-  expect(response.ok(), `The back office would not report who is signed in (${response.status()})`).toBeTruthy();
-
-  const { response: user } = (await response.json()) as { response: { displayName: string } };
-
-  return user.displayName;
-}
 
 export function conversationAnalysisCleanup(resolveAnalysed: AnalysedConversationResolver) {
   return async ({ historyPage }: Pick<AdminFixtures, 'historyPage'>): Promise<void> => {

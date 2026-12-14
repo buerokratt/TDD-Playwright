@@ -137,27 +137,24 @@ export class HistoryPage {
     await this.chooseAnalysisValue(FOLLOW_UP_ACTION_INDEX, value);
   }
 
-  async assertThemeWasSaved(options: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown(
+  async assertThemeWasSaved(): Promise<void> {
+    await this.toasts.expectNewShown(
       'Theme selection has been saved.',
       'The conversation raised no "Theme selection has been saved." notification',
-      options,
     );
   }
 
-  async assertResponseQualityWasSaved(options: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown(
+  async assertResponseQualityWasSaved(): Promise<void> {
+    await this.toasts.expectNewShown(
       'Response quality selection has been saved.',
       'The conversation raised no "Response quality selection has been saved." notification',
-      options,
     );
   }
 
-  async assertFollowUpActionWasSaved(options: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown(
+  async assertFollowUpActionWasSaved(): Promise<void> {
+    await this.toasts.expectNewShown(
       'Follow-up action selection has been saved.',
       'The conversation raised no "Follow-up action selection has been saved." notification',
-      options,
     );
   }
 

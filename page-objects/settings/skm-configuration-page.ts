@@ -125,10 +125,8 @@ export class SkmConfigurationPage {
     await this.copyToDomain.copyTo(domainName);
   }
 
-  async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown('Updated Successfully', 'Saving the SKM settings raised no notification', {
-      timeout,
-    });
+  async assertSaveWasConfirmed(): Promise<void> {
+    await this.toasts.expectNewShown('Updated Successfully', 'Saving the SKM settings raised no notification');
   }
 
   async assertControlsAreShown(): Promise<void> {

@@ -204,11 +204,10 @@ export class ChatAnalysisPage {
     await this.buttonSave.click();
   }
 
-  async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown(
+  async assertSaveWasConfirmed(): Promise<void> {
+    await this.toasts.expectNewShown(
       'Chat analysis settings saved successfully',
       'Saving the chat analysis settings raised no notification',
-      { timeout },
     );
   }
 
@@ -234,11 +233,10 @@ export class ChatAnalysisPage {
     ).toHaveCount(0);
   }
 
-  async assertLabelTooLongWasReported({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown(
+  async assertLabelTooLongWasReported(): Promise<void> {
+    await this.toasts.expectNewShown(
       'Label cannot be longer than 50 characters',
       'A label over the length limit was taken without a complaint',
-      { timeout },
     );
   }
 

@@ -1,7 +1,6 @@
 import { Locator, Page, expect } from '@playwright/test';
 
 import { ACTION_TIMEOUT } from '@utils/constants';
-import { RouteReadyOptions } from '@utils/interfaces';
 
 export class Toasts {
   private readonly page: Page;
@@ -16,12 +15,8 @@ export class Toasts {
     await this.items.evaluateAll((toasts) => toasts.forEach((toast) => toast.setAttribute('data-seen', '')));
   }
 
-  async assertNewIsShown(
-    text: string,
-    message: string,
-    { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {},
-  ): Promise<void> {
-    await expect(this.newToast(text), message).toBeVisible({ timeout });
+  async expectNewShown(text: string, message: string): Promise<void> {
+    await expect(this.newToast(text), message).toBeVisible({ timeout: ACTION_TIMEOUT });
   }
 
   private newToast(text: string): Locator {
