@@ -89,7 +89,6 @@ export default [
   //           '@LANDING',
   //           '@CONVERSATIONS',
   //           '@ANALYTICS',
-  //           '@SERVICES',
   //           '@ADMINISTRATION',
   //           '@WIDGET',
   //           '@SMOKE',

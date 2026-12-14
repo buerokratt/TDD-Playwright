@@ -4,19 +4,16 @@ This document explains how to choose test scope and how tasks should move from d
 
 ## Test layers in this repository
 
-- `smoke` (`*.smoke.js`)
+- `smoke` (`*.smoke.ts`)
   - Broad health checks for key areas.
   - Fast confidence that core pages and flows are reachable.
+  - Each smoke test also fails when a Ruuter call fails.
 
-- `tests` (`*.test.js`)
+- `tests` (`*.test.ts`)
   - Deeper UI functionality and visibility checks.
-  - Main layer for admin/services behavior validation.
+  - Main layer for administration, conversations, and widget behavior.
 
-- `api/smoke`
-  - API-error focused smoke checks on key views.
-  - Useful for catching backend/UI integration regressions early.
-
-- `e2e` (`*.flow.js`)
+- `e2e` (`*.flow.ts`)
   - Cross-step user journeys.
   - Limited scope today; use for high-value critical paths.
 
@@ -25,11 +22,11 @@ This document explains how to choose test scope and how tasks should move from d
 - Small UI copy/layout change:
   - related `tests` path + relevant `smoke`
 
-- Admin services logic/behavior change:
-  - related `tests/admin/services/...` + `smoke` + optional API smoke
+- Administration logic/behavior change:
+  - related `tests/admin/administration/...` + `smoke`
 
 - Integration-sensitive change:
-  - `smoke` + `api/smoke` + targeted `tests`
+  - `smoke` + targeted `tests`
 
 - Release confidence pass:
   - smoke-focused broad run (and additional targeted suites as needed)

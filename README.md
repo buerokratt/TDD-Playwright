@@ -6,9 +6,8 @@ Playwright is an end-to-end browser automation framework; in this project it is 
 
 The project is structured around a practical mix of:
 
-- **smoke coverage** for key pages and navigation paths
-- **UI validation tests** for the admin-side service builder
-- **API smoke checks** for major admin, analytics, and chat views
+- **smoke coverage** for key pages and navigation paths, including a check that Ruuter calls succeed
+- **UI validation tests** for administration settings, conversations, and the widget
 - **limited end-to-end flows** for real user journeys
 - **Page Object Model (POM)** abstractions for reuse and maintainability
 - **local, Docker, and GitHub Actions execution**
@@ -31,10 +30,10 @@ CI runs type, lint and format checks on every pull request; tests against a stan
 
 At the moment the repository includes:
 
-- coverage split across **smoke**, **UI visibility/functionality**, **API smoke**, and **E2E flow** suites, with limited widget-related coverage through broader flows
-- a strong current focus on the **Services** area in the admin application
+- coverage split across **smoke**, **UI visibility/functionality**, **widget**, and **E2E flow** suites
+- a current focus on **administration settings**, **conversations**, and the **widget**
 - environment targeting for both **test** and **stage** deployments
-- reusable page objects for admin navigation, chats, services, training, and widget interactions
+- reusable page objects for admin navigation, chats, settings, and widget interactions
 - one CI workflow: `pr-checks.yml` (type, lint and format checks on pull requests)
 
 For current counts and detailed suite breakdown, see [`docs/coverage.md`](docs/coverage.md).
@@ -48,17 +47,18 @@ For current counts and detailed suite breakdown, see [`docs/coverage.md`](docs/c
 ├── docs/                       # Project notes and coverage documentation
 ├── page-objects/               # Page Object Model classes
 │   ├── chats/
+│   ├── common/
+│   ├── landing/
 │   ├── login/
 │   ├── menu/
-│   ├── services/
-│   ├── training/
+│   ├── settings/
 │   └── widget/
 ├── tests/
 │   ├── .setup/                 # Shared test setup helpers
-│   ├── admin/                  # Auth, translation, and admin UI tests
-│   ├── api/                    # API smoke checks
+│   ├── admin/                  # Auth and admin UI tests
 │   ├── e2e/                    # End-to-end flows
-│   └── smoke/                  # Cross-area smoke tests
+│   ├── smoke/                  # Cross-area smoke tests
+│   └── widget/                 # Widget functionality tests
 ├── .github/workflows/          # CI workflows
 ├── docker-compose.yml
 ├── Dockerfile
@@ -128,11 +128,9 @@ How implementation is done in this repository:
 
 Shared test infrastructure includes:
 
-- environment URL resolution in `utils/env/urls.js`
+- environment URL resolution in `utils/env/urls.ts`
 - page landmark waits in `utils/waits/admin-page-ready.ts`
-- deterministic service test data in `utils/test-data/service-data.js`
-- paginated admin table helpers in `page-objects/common/paginated-data-table.js`
-- service-specific helper utilities in `tests/admin/services/service-test-helpers.js`
+- paginated admin table helpers in `page-objects/common/paginated-data-table.ts`
 
 ---
 
@@ -159,8 +157,6 @@ npx playwright init-agents --loop=claude -c playwright.seed.config.ts --project=
 - There is **no automated line/branch code coverage instrumentation** in the repository yet
 - Coverage today is best understood as **functional test coverage by feature area**
 - Some areas have only smoke-level coverage
-- The service creation E2E flow is present but currently **skipped**
-- Training functionality coverage is still relatively light compared to Services
 
 ---
 
