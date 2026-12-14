@@ -1,4 +1,4 @@
-import { Locator, Page, expect, test } from '@playwright/test';
+import { expect, Locator, Page, test } from '@playwright/test';
 
 import {
   ASK_FOR_OPERATOR_MESSAGE,

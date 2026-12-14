@@ -1,21 +1,21 @@
-import { Locator, Page, Response, expect } from '@playwright/test';
+import { expect, Locator, Page, Response } from '@playwright/test';
 
 import {
+  assertTooltipIsOffered,
   CopyToDomainModal,
   DomainTabs,
-  Toasts,
-  assertTooltipIsOffered,
   isSwitchOn,
   setSwitch,
+  Toasts,
 } from '@page-objects/common';
 import {
   ACTION_TIMEOUT,
   ANONYMIZER_APPROACHES,
-  AnonymizerApproach,
-  AnonymizerEntity,
   ANONYMIZER_CONFIG_PATH,
   ANONYMIZER_ENTITIES,
   ANONYMIZER_TRANSFER_PATH,
+  AnonymizerApproach,
+  AnonymizerEntity,
 } from '@utils/constants';
 import { URLS } from '@utils/env';
 import { AnonymizerDomainSnapshot, AnonymizerSettings, RouteReadyOptions } from '@utils/interfaces';
@@ -223,12 +223,8 @@ export class AnonymizerPage {
     });
   }
 
-  async assertAnonymizationWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown(
-      'Text anonymized successfully',
-      'Anonymizing the text raised no new notification',
-      { timeout },
-    );
+  async assertAnonymizationWasConfirmed(): Promise<void> {
+    await this.toasts.expectNewShown('Text anonymized successfully', 'Anonymizing the text raised no new notification');
   }
 
   async clearTestingInput(): Promise<void> {
@@ -327,11 +323,10 @@ export class AnonymizerPage {
     await this.buttonSaveSettings.click();
   }
 
-  async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown(
+  async assertSaveWasConfirmed(): Promise<void> {
+    await this.toasts.expectNewShown(
       'Anonymizer settings saved successfully',
       'Saving the anonymizer settings raised no new notification',
-      { timeout },
     );
   }
 

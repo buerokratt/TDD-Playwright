@@ -1,7 +1,7 @@
-import { Locator, Page, expect, test } from '@playwright/test';
+import { expect, Locator, Page, test } from '@playwright/test';
 
-import { Toasts, assertTooltipIsOffered, isSwitchOn, setSwitch } from '@page-objects/common';
-import { ACTION_TIMEOUT, AWAY_STATUS_TIME_CAP } from '@utils/constants';
+import { assertTooltipIsOffered, isSwitchOn, setSwitch, Toasts } from '@page-objects/common';
+import { AWAY_STATUS_TIME_CAP } from '@utils/constants';
 import { URLS } from '@utils/env';
 import { RouteReadyOptions, SessionLengthSettings } from '@utils/interfaces';
 import { waitForSessionLengthReady } from '@utils/waits';
@@ -236,16 +236,15 @@ export class SessionLengthPage {
     await this.buttonSave.click();
   }
 
-  async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown(
+  async assertSaveWasConfirmed(): Promise<void> {
+    await this.toasts.expectNewShown(
       'Session length changed successfully',
       'Saving the session length raised no notification',
-      { timeout },
     );
   }
 
-  async assertSaveWasRejected(message: string, { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown(message, `Saving raised no notification reading "${message}"`, { timeout });
+  async assertSaveWasRejected(message: string): Promise<void> {
+    await this.toasts.expectNewShown(message, `Saving raised no notification reading "${message}"`);
   }
 
   async whileSettingsAre(changes: Partial<SessionLengthSettings>, body: () => Promise<void>): Promise<void> {

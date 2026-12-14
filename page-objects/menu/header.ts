@@ -1,4 +1,4 @@
-import { Locator, Page, expect, test } from '@playwright/test';
+import { expect, Locator, Page, test } from '@playwright/test';
 
 import { LandingPage } from '@page-objects/landing';
 import { ACTION_TIMEOUT, CSA_ACTIVITY_URL, CSA_STATUS_SWITCH_TIMEOUT } from '@utils/constants';

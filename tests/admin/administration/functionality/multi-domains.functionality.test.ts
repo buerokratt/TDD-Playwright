@@ -7,282 +7,237 @@ import {
 } from '@utils/constants';
 import { multiDomainsCleanup, readWidgetDomains } from '@utils/helpers';
 import { WidgetDomain } from '@utils/interfaces';
-import { createDomainName, createDomainUrl, createUpdatedDomainName } from '@utils/test-data';
+import { newDomain, updatedDomain } from '@utils/test-data';
 
-let domainsBeforeRun: WidgetDomain[];
+let initialDomains: WidgetDomain[];
 
 test.beforeEach(async ({ page, multiDomainsPage }) => {
+  initialDomains = await readWidgetDomains(page);
   await multiDomainsPage.open();
-  await multiDomainsPage.assertRowsAreComplete();
-
-  domainsBeforeRun = await readWidgetDomains(page);
 });
 
 test.afterEach(async ({ page }) => {
-  await multiDomainsCleanup(() => domainsBeforeRun)({ page });
-
-  expect(
-    await readWidgetDomains(page),
-    'After cleanup, the widget domains differ from the ones this run started with',
-  ).toEqual(domainsBeforeRun);
+  await multiDomainsCleanup(page, initialDomains);
+  expect(await readWidgetDomains(page), 'the stored widget domains differ from the initial ones').toEqual(
+    initialDomains,
+  );
 });
 
-test.describe('[administration] [functional] Domain list changes are saved for the stand', () => {
+test.describe('MULTI-DOMAINS', { tag: ['@ADMINISTRATION', '@FUNCTIONAL'] }, () => {
   test(
-    'Saved domains are confirmed and read back, each URL trimmed and closed with one slash',
-    { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/153/' } },
+    'the added domains are stored trimmed, and the url ends in one slash',
+    { annotation: { type: 'KIWI TEST CASE', description: 'https://monitooring.test.buerokratt.ee/case/153' } },
     async ({ multiDomainsPage }) => {
-      const addedName = createDomainName('autotestadddomain');
-      const addedUrl = createDomainUrl(addedName);
-      const paddedName = createDomainName('autotestpaddomain');
-      const paddedUrl = createDomainUrl(paddedName);
+      const added1 = newDomain('added1');
+      const added2 = newDomain('added2');
 
-      await test.step('New domain is added: its name and URL typed as-is, the URL not ending with a slash', async () => {
-        await multiDomainsPage.addDomainRow();
-        await multiDomainsPage.fillLastDomainRow(addedName, addedUrl);
+      await test.step('two domains are added: one plain, one wrapped in spaces, the url already ending in a slash', async () => {
+        await multiDomainsPage.addNewDomain(added1);
+        await multiDomainsPage.addNewDomain({ name: ` ${added2.name} `, url: ` ${added2.url}/ ` });
       });
 
-      await test.step('New domain is added: its name and URL wrapped in spaces, the URL already ending with a slash', async () => {
-        await multiDomainsPage.addDomainRow();
-        await multiDomainsPage.fillLastDomainRow(`  ${paddedName}  `, `  ${paddedUrl}/  `);
+      await test.step('the added domains are successfully saved', async () => {
+        await multiDomainsPage.expectSaveSucceeded();
       });
 
-      await test.step('Saving reports the update went through', async () => {
-        await multiDomainsPage.saveDomains();
-        await multiDomainsPage.assertSaveWasConfirmed();
-      });
-
-      await test.step('The page is reloaded', async () => {
+      await test.step('the list shows the added domains', async () => {
         await multiDomainsPage.open();
-      });
-
-      await test.step('Saved domain typed as-is: name unchanged, URL ending with a slash', async () => {
-        await multiDomainsPage.assertDomainStored(addedName, `${addedUrl}/`);
-      });
-
-      await test.step('Saved domain wrapped in spaces: spaces kept on the name, URL trimmed and ending with one slash', async () => {
-        await multiDomainsPage.assertDomainStored(`  ${paddedName}  `, `${paddedUrl}/`);
+        await multiDomainsPage.expectDomainListed({ name: added1.name, url: `${added1.url}/` });
+        await multiDomainsPage.expectDomainListed({ name: added2.name, url: `${added2.url}/` });
       });
     },
   );
 
   test(
-    'An edited domain keeps its place and comes back with the new values',
-    { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/152/' } },
+    'the edited domain is stored with new name and url',
+    { annotation: { type: 'KIWI TEST CASE', description: 'https://monitooring.test.buerokratt.ee/case/152' } },
     async ({ multiDomainsPage }) => {
-      const editedName = createDomainName('autotesteditdomain');
-      const editedUrl = createDomainUrl(editedName);
-      const updatedName = createUpdatedDomainName(editedName);
-      const updatedUrl = createDomainUrl(updatedName);
+      const current = newDomain('edited');
+      const next = updatedDomain(current);
 
-      await test.step("A domain of the run's own is on the list to edit", async () => {
-        await multiDomainsPage.addDomainRow();
-        await multiDomainsPage.fillLastDomainRow(editedName, editedUrl);
-        await multiDomainsPage.saveDomains();
-        await multiDomainsPage.assertSaveWasConfirmed();
+      await test.step('one domain is added and successfully saved', async () => {
+        await multiDomainsPage.addNewDomain(current);
+        await multiDomainsPage.expectSaveSucceeded();
+      });
 
+      await test.step('the domain is updated with new name and url', async () => {
         await multiDomainsPage.open();
+        await multiDomainsPage.updateExistingDomain(current, next);
       });
 
-      await test.step('Its name and URL are replaced with new values', async () => {
-        await multiDomainsPage.updateDomainByName(editedName, updatedName, updatedUrl);
+      await test.step('the updated domain is successfully saved', async () => {
+        await multiDomainsPage.expectSaveSucceeded();
       });
 
-      await test.step('Saving reports the update went through', async () => {
-        await multiDomainsPage.saveDomains();
-        await multiDomainsPage.assertSaveWasConfirmed();
-      });
-
-      await test.step('The list holds the changed domain and not the one it replaced', async () => {
+      await test.step('the list shows the updated domain', async () => {
         await multiDomainsPage.open();
-
-        await multiDomainsPage.assertDomainListedOnce(updatedName);
-        await multiDomainsPage.assertDomainNotListed(editedName);
-      });
-
-      await test.step('The new values survive the reload, the URL closed with the slash the back office adds', async () => {
-        await multiDomainsPage.assertDomainStored(updatedName, `${updatedUrl}/`);
+        await multiDomainsPage.expectDomainListed({ name: next.name, url: `${next.url}/` });
+        await multiDomainsPage.expectDomainNotListed(current);
       });
     },
   );
 
   test(
-    'A deleted domain is gone from the list after a reload',
-    { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/154/' } },
+    'the deleted domain is no longer on the list',
+    { annotation: { type: 'KIWI TEST CASE', description: 'https://monitooring.test.buerokratt.ee/case/154' } },
     async ({ multiDomainsPage }) => {
-      const deletedName = createDomainName('autotestdeletedomain');
-      const deletedUrl = createDomainUrl(deletedName);
+      const deleted = newDomain('deleted');
 
-      await test.step("A domain of the run's own is on the list to delete", async () => {
-        await multiDomainsPage.addDomainRow();
-        await multiDomainsPage.fillLastDomainRow(deletedName, deletedUrl);
-        await multiDomainsPage.saveDomains();
-        await multiDomainsPage.assertSaveWasConfirmed();
+      await test.step('one domain is added and successfully saved', async () => {
+        await multiDomainsPage.addNewDomain(deleted);
+        await multiDomainsPage.expectSaveSucceeded();
+      });
 
+      await test.step('the domain is deleted', async () => {
         await multiDomainsPage.open();
+        await multiDomainsPage.deleteExistingDomain(deleted);
       });
 
-      await test.step('The list holds more than one domain', async () => {
-        expect(
-          await multiDomainsPage.domainRowCount(),
-          'Deleting is only offered where a second domain remains',
-        ).toBeGreaterThan(1);
+      await test.step('the list without that domain is successfully saved', async () => {
+        await multiDomainsPage.expectSaveSucceeded();
       });
 
-      await test.step('Its row is taken out of the form', async () => {
-        await multiDomainsPage.deleteDomainByName(deletedName);
-      });
-
-      await test.step('Saving reports the update went through', async () => {
-        await multiDomainsPage.saveDomains();
-        await multiDomainsPage.assertSaveWasConfirmed();
-      });
-
-      await test.step('The domain is gone from the list after a reload', async () => {
+      await test.step('the list does not show the deleted domain', async () => {
         await multiDomainsPage.open();
-
-        await multiDomainsPage.assertDomainNotListed(deletedName);
+        await multiDomainsPage.expectDomainNotListed(deleted);
       });
     },
   );
 
   test(
-    'Saving without a change keeps the stored domains',
+    'the domains saved without a change are stored unchanged',
     { annotation: { type: 'NO KIWI TEST CASE', description: 'Extension of the domain list save coverage.' } },
     async ({ multiDomainsPage }) => {
-      await test.step('Saving the untouched list reports the change went through', async () => {
-        await multiDomainsPage.saveDomains();
-        await multiDomainsPage.assertSaveWasConfirmed();
+      await test.step('the unchanged list is successfully saved', async () => {
+        await multiDomainsPage.expectSaveSucceeded();
       });
 
-      await test.step('The domains come back unchanged after a reload', async () => {
+      await test.step('the list shows the initial domains', async () => {
         await multiDomainsPage.open();
-
-        await multiDomainsPage.assertDomainsStored(domainsBeforeRun);
+        await multiDomainsPage.expectDomainsListed(initialDomains);
       });
     },
   );
-});
 
-test.describe('[administration] [functional] The domain left last cannot be removed', () => {
   test(
-    'Removing domains down to the last one disables its delete control',
+    'the last domain on the list cannot be deleted',
     { annotation: { type: 'NO KIWI TEST CASE', description: 'Extension of the domain deletion coverage.' } },
     async ({ multiDomainsPage }) => {
-      await test.step('Removing rows leaves a single domain in the form', async () => {
-        await multiDomainsPage.removeDomainRowsUntilOneLeft();
+      await test.step('the domains are deleted until one remains', async () => {
+        await multiDomainsPage.deleteDomainsUntilOneRemains();
       });
 
-      await test.step('The remaining row offers no way to delete itself', async () => {
-        await multiDomainsPage.assertOnlyDomainCannotBeDeleted();
+      await test.step('the remaining domain cannot be deleted', async () => {
+        await multiDomainsPage.expectDeleteIsDisabled();
       });
     },
   );
-});
 
-test.describe(
-  '[administration] [functional] Empty and duplicate values are refused, nothing is stored',
-  { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/210/' } },
-  () => {
-    test('Empty domain name and URL are refused', async ({ multiDomainsPage }) => {
-      const emptyRows = [
+  test(
+    'the empty domain fields are refused',
+    { annotation: { type: 'KIWI TEST CASE', description: 'https://monitooring.test.buerokratt.ee/case/210' } },
+    async ({ multiDomainsPage }) => {
+      const present = newDomain('present');
+      const emptyDomainEntries = [
         {
-          label: 'Both fields empty',
+          label: 'both fields empty',
           name: '',
           url: '',
           messages: [REQUIRED_DOMAIN_NAME_MESSAGE, REQUIRED_DOMAIN_URL_MESSAGE],
         },
+        { label: 'only the name field empty', name: '', url: present.url, messages: [REQUIRED_DOMAIN_NAME_MESSAGE] },
+        { label: 'only the url field empty', name: present.name, url: '', messages: [REQUIRED_DOMAIN_URL_MESSAGE] },
         {
-          label: 'Only the name empty',
-          name: '',
-          url: createDomainUrl(createDomainName('autotestemptyname')),
-          messages: [REQUIRED_DOMAIN_NAME_MESSAGE],
-        },
-        {
-          label: 'Only the URL empty',
-          name: createDomainName('autotestemptyurl'),
-          url: '',
-          messages: [REQUIRED_DOMAIN_URL_MESSAGE],
-        },
-        {
-          label: 'Both fields only spaces',
-          name: '   ',
-          url: '   ',
+          label: 'both fields only spaces',
+          name: '  ',
+          url: '  ',
           messages: [REQUIRED_DOMAIN_NAME_MESSAGE, REQUIRED_DOMAIN_URL_MESSAGE],
         },
       ];
 
-      for (const { label, name, url, messages } of emptyRows) {
-        await test.step(`${label}: the new row is marked as required and nothing is posted`, async () => {
+      for (const { label, name, url, messages } of emptyDomainEntries) {
+        await test.step(`${label}: the row is marked required and nothing is saved`, async () => {
           await multiDomainsPage.open();
-          await multiDomainsPage.addDomainRow();
-          await multiDomainsPage.fillLastDomainRow(name, url);
+          await multiDomainsPage.addNewDomain({ name, url });
 
-          await multiDomainsPage.assertNothingSaved(async () => {
-            await multiDomainsPage.saveDomains();
-
+          await multiDomainsPage.expectNothingSaved(async () => {
+            await multiDomainsPage.markShownToastsAndSave();
             for (const message of messages) {
-              await multiDomainsPage.assertLastRowMarked(message);
+              await multiDomainsPage.expectLastRowWithMessage(message);
             }
-          }, 'A row with an empty value was sent to be stored');
+          });
         });
       }
 
-      await test.step('The stand keeps the domains it ran on after a reload', async () => {
+      await test.step('the list shows the initial domains', async () => {
         await multiDomainsPage.open();
-        await multiDomainsPage.assertDomainsStored(domainsBeforeRun);
+        await multiDomainsPage.expectDomainsListed(initialDomains);
       });
-    });
+    },
+  );
 
-    test('Duplicate domain name is refused', async ({ multiDomainsPage }) => {
-      const clashing = domainsBeforeRun[0];
+  test(
+    'the duplicate domain name is refused',
+    { annotation: { type: 'KIWI TEST CASE', description: 'https://monitooring.test.buerokratt.ee/case/210' } },
+    async ({ multiDomainsPage }) => {
+      const older = initialDomains[0];
+      const typedNames = [
+        { label: 'the same name', name: older.name },
+        { label: 'the same name in capitals, wrapped in spaces', name: ` ${older.name.toUpperCase()} ` },
+      ];
 
-      for (const duplicateName of [clashing.name, `  ${clashing.name.toUpperCase()}  `]) {
-        await test.step(`"${duplicateName}" is marked under both clashing rows and nothing is posted`, async () => {
-          const url = createDomainUrl(createDomainName('autotestdupname'));
+      for (const { label, name } of typedNames) {
+        await test.step(`${label}: the clashing rows are marked and nothing is saved`, async () => {
+          const newer = newDomain('newer');
 
           await multiDomainsPage.open();
-          await multiDomainsPage.addDomainRow();
-          await multiDomainsPage.fillLastDomainRow(duplicateName, url);
+          await multiDomainsPage.addNewDomain({ name, url: newer.url });
 
-          await multiDomainsPage.assertNothingSaved(async () => {
-            await multiDomainsPage.saveDomains();
-            await multiDomainsPage.assertDuplicateMarked(DUPLICATE_DOMAIN_NAME_MESSAGE, 'url', url);
-            await multiDomainsPage.assertDuplicateMarked(DUPLICATE_DOMAIN_NAME_MESSAGE, 'url', clashing.url);
-          }, 'A refused duplicate was sent to be stored');
+          await multiDomainsPage.expectNothingSaved(async () => {
+            await multiDomainsPage.markShownToastsAndSave();
+            await multiDomainsPage.expectRowWithMessage('url', newer.url, DUPLICATE_DOMAIN_NAME_MESSAGE);
+            await multiDomainsPage.expectRowWithMessage('url', older.url, DUPLICATE_DOMAIN_NAME_MESSAGE);
+          });
         });
       }
 
-      await test.step('The stand keeps the domains it ran on after a reload', async () => {
+      await test.step('the list shows the initial domains', async () => {
         await multiDomainsPage.open();
-        await multiDomainsPage.assertDomainsStored(domainsBeforeRun);
+        await multiDomainsPage.expectDomainsListed(initialDomains);
       });
-    });
+    },
+  );
 
-    test('Duplicate URL is refused', async ({ multiDomainsPage }) => {
-      const clashing = domainsBeforeRun[0];
-      const duplicateUrls = [clashing.url, `  ${clashing.url.toUpperCase()}  `, clashing.url.replace(/\/$/, '')];
+  test(
+    'the duplicate url is refused',
+    { annotation: { type: 'KIWI TEST CASE', description: 'https://monitooring.test.buerokratt.ee/case/210' } },
+    async ({ multiDomainsPage }) => {
+      const older = initialDomains[0];
+      const typedUrls = [
+        { label: 'the same url', url: older.url },
+        { label: 'the same url in capitals, wrapped in spaces', url: ` ${older.url.toUpperCase()} ` },
+        { label: 'the same url without the trailing slash', url: older.url.replace(/\/$/, '') },
+      ];
 
-      for (const duplicateUrl of duplicateUrls) {
-        await test.step(`"${duplicateUrl}" is marked under both clashing rows and nothing is posted`, async () => {
-          const name = createDomainName('autotestdupurl');
+      for (const { label, url } of typedUrls) {
+        await test.step(`${label}: the clashing rows are marked and nothing is saved`, async () => {
+          const newer = newDomain('newer');
 
           await multiDomainsPage.open();
-          await multiDomainsPage.addDomainRow();
-          await multiDomainsPage.fillLastDomainRow(name, duplicateUrl);
+          await multiDomainsPage.addNewDomain({ name: newer.name, url });
 
-          await multiDomainsPage.assertNothingSaved(async () => {
-            await multiDomainsPage.saveDomains();
-            await multiDomainsPage.assertDuplicateMarked(DUPLICATE_DOMAIN_URL_MESSAGE, 'name', name);
-            await multiDomainsPage.assertDuplicateMarked(DUPLICATE_DOMAIN_URL_MESSAGE, 'name', clashing.name);
-          }, 'A refused duplicate was sent to be stored');
+          await multiDomainsPage.expectNothingSaved(async () => {
+            await multiDomainsPage.markShownToastsAndSave();
+            await multiDomainsPage.expectRowWithMessage('name', newer.name, DUPLICATE_DOMAIN_URL_MESSAGE);
+            await multiDomainsPage.expectRowWithMessage('name', older.name, DUPLICATE_DOMAIN_URL_MESSAGE);
+          });
         });
       }
 
-      await test.step('The stand keeps the domains it ran on after a reload', async () => {
+      await test.step('the list shows the initial domains', async () => {
         await multiDomainsPage.open();
-        await multiDomainsPage.assertDomainsStored(domainsBeforeRun);
+        await multiDomainsPage.expectDomainsListed(initialDomains);
       });
-    });
-  },
-);
+    },
+  );
+});

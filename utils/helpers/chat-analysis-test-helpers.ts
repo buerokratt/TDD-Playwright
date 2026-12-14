@@ -1,4 +1,4 @@
-import { Page, expect } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
 
 import { CHAT_ANALYSIS_LABEL_SECTIONS, CHAT_ANALYSIS_READ_URL, CHAT_ANALYSIS_URL } from '@utils/constants';
 import { AdminFixtures, ChatAnalysisConfig, ChatAnalysisDomainSnapshot } from '@utils/interfaces';

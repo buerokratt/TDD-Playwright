@@ -5,7 +5,7 @@ import {
   chatAnalysisConfigRestore,
   conversationAnalysisCleanup,
   readChatAnalysisConfig,
-  readUserDisplayName,
+  readLoggedInUser,
 } from '@utils/helpers';
 import { AnalysedConversation, ChatAnalysisDomainSnapshot, ConversationAnalysis } from '@utils/interfaces';
 import { createChatAnalysisLabel } from '@utils/test-data';
@@ -90,7 +90,7 @@ test.describe('[conversations] [functional] A conversation is analysed from the 
       });
 
       await test.step('The conversation drawer records who analysed the conversation and when', async () => {
-        const author = await readUserDisplayName(page);
+        const author = (await readLoggedInUser(page)).displayName;
 
         await historyPage.assertAnalysisWasRecorded('Chat theme', analysis.theme, author);
         await historyPage.assertAnalysisWasRecorded('Chat response quality', analysis.responseQuality, author);

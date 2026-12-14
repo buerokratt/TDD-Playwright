@@ -30,6 +30,7 @@ export * from './skm-saved-credentials.interface';
 export * from './stored-skm-settings.interface';
 export * from './user-data.interface';
 export * from './user-dialog-fill-options.interface';
+export * from './user-info.interface';
 export * from './user-row.interface';
 export * from './widget-data.interface';
 export * from './widget-domain.interface';

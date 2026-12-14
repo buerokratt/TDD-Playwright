@@ -1,12 +1,12 @@
-import { Locator, Page, Response, expect } from '@playwright/test';
+import { expect, Locator, Page, Response } from '@playwright/test';
 
 import {
+  assertTooltipIsOffered,
   CopyToDomainModal,
   DomainTabs,
-  Toasts,
-  assertTooltipIsOffered,
   isSwitchOn,
   setSwitch,
+  Toasts,
 } from '@page-objects/common';
 import { ACTION_TIMEOUT, SKM_CONFIG_PATH, SKM_FIELDS, SKM_TRANSFER_PATH } from '@utils/constants';
 import { URLS } from '@utils/env';
@@ -125,10 +125,8 @@ export class SkmConfigurationPage {
     await this.copyToDomain.copyTo(domainName);
   }
 
-  async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown('Updated Successfully', 'Saving the SKM settings raised no notification', {
-      timeout,
-    });
+  async assertSaveWasConfirmed(): Promise<void> {
+    await this.toasts.expectNewShown('Updated Successfully', 'Saving the SKM settings raised no notification');
   }
 
   async assertControlsAreShown(): Promise<void> {

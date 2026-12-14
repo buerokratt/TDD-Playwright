@@ -148,12 +148,8 @@ export async function waitForAnonymizerReady(
   ).toBeVisible({ timeout });
 }
 
-export async function waitForMultiDomainsReady(
-  page: Page,
-  { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {},
-): Promise<void> {
-  await expect(
-    page.getByRole('heading', { name: 'Multidomains', exact: true }),
-    'Multidomains never rendered its heading',
-  ).toBeVisible({ timeout });
+export async function waitForMultiDomainsReady(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Multidomains', exact: true })).toBeVisible({
+    timeout: ACTION_TIMEOUT,
+  });
 }

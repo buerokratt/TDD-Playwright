@@ -1,6 +1,6 @@
-import { Locator, Page, Response, expect } from '@playwright/test';
+import { expect, Locator, Page, Response } from '@playwright/test';
 
-import { CopyToDomainModal, DomainTabs, Toasts, assertTooltipIsOffered } from '@page-objects/common';
+import { assertTooltipIsOffered, CopyToDomainModal, DomainTabs, Toasts } from '@page-objects/common';
 import { ACTION_TIMEOUT, CHAT_ANALYSIS_READ_PATH, CHAT_ANALYSIS_TRANSFER_PATH } from '@utils/constants';
 import { URLS } from '@utils/env';
 import { ChatAnalysisLabelSection, ChatAnalysisSettings, RouteReadyOptions } from '@utils/interfaces';
@@ -204,11 +204,10 @@ export class ChatAnalysisPage {
     await this.buttonSave.click();
   }
 
-  async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown(
+  async assertSaveWasConfirmed(): Promise<void> {
+    await this.toasts.expectNewShown(
       'Chat analysis settings saved successfully',
       'Saving the chat analysis settings raised no notification',
-      { timeout },
     );
   }
 
@@ -234,11 +233,10 @@ export class ChatAnalysisPage {
     ).toHaveCount(0);
   }
 
-  async assertLabelTooLongWasReported({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown(
+  async assertLabelTooLongWasReported(): Promise<void> {
+    await this.toasts.expectNewShown(
       'Label cannot be longer than 50 characters',
       'A label over the length limit was taken without a complaint',
-      { timeout },
     );
   }
 

@@ -1,10 +1,9 @@
-import { Locator, Page, expect } from '@playwright/test';
+import { expect, Locator, Page } from '@playwright/test';
 
 import { PaginatedDataTable, Toasts } from '@page-objects/common';
 import {
-  ACTION_TIMEOUT,
-  EXPIRING_CONVERSATIONS_TABLE_COLUMNS,
   EXPIRING_CONVERSATIONS_PERIOD_RANGE_SHORTCUTS,
+  EXPIRING_CONVERSATIONS_TABLE_COLUMNS,
   EXPIRING_CONVERSATIONS_TABLE_RESULT_COUNTS,
 } from '@utils/constants';
 import { URLS } from '@utils/env';
@@ -327,10 +326,8 @@ export class DeleteConversationsPage {
     await this.buttonSave.click();
   }
 
-  async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown('Updated Successfully', 'Saving the deletion rules raised no notification', {
-      timeout,
-    });
+  async assertSaveWasConfirmed(): Promise<void> {
+    await this.toasts.expectNewShown('Updated Successfully', 'Saving the deletion rules raised no notification');
   }
 
   async assertStoredSettings(expected: DeleteConversationsSettings): Promise<void> {

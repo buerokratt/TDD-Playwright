@@ -1,13 +1,12 @@
-import { Locator, Page, expect } from '@playwright/test';
+import { expect, Locator, Page } from '@playwright/test';
 
 import { PaginatedDataTable, Toasts } from '@page-objects/common';
 import {
-  ACTION_TIMEOUT,
   REQUIRED_USER_FIELD_MESSAGE,
-  USERS_TABLE_COLUMNS,
-  USERS_TABLE_FILTERABLE_COLUMNS,
   USER_ROLES,
   UserRole,
+  USERS_TABLE_COLUMNS,
+  USERS_TABLE_FILTERABLE_COLUMNS,
   USERS_TABLE_RESULT_COUNTS,
 } from '@utils/constants';
 import { URLS } from '@utils/env';
@@ -362,10 +361,8 @@ export class UsersPage {
     await expect(this.dialogAddUser, 'The "Add user" dialog stayed open after adding the user').toBeHidden();
   }
 
-  async assertUserAddedConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown('New user added', 'Adding the user did not raise a new notification', {
-      timeout,
-    });
+  async assertUserAddedConfirmed(): Promise<void> {
+    await this.toasts.expectNewShown('New user added', 'Adding the user did not raise a new notification');
   }
 
   async fillUserField(label: string, value: string): Promise<void> {
@@ -384,11 +381,10 @@ export class UsersPage {
     );
   }
 
-  async assertUserExistsReported({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown(
+  async assertUserExistsReported(): Promise<void> {
+    await this.toasts.expectNewShown(
       'User Exists',
       'Adding a user under a taken ID code did not raise a new "User Exists" notification',
-      { timeout },
     );
   }
 
@@ -442,10 +438,8 @@ export class UsersPage {
     await this.buttonConfirmDeleteUser.click();
   }
 
-  async assertUserDeletedConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown('User deleted', 'Deleting the user did not raise a new notification', {
-      timeout,
-    });
+  async assertUserDeletedConfirmed(): Promise<void> {
+    await this.toasts.expectNewShown('User deleted', 'Deleting the user did not raise a new notification');
   }
 
   async readUserRow(personalCode: string): Promise<UserRow> {
@@ -538,7 +532,7 @@ export class UsersPage {
     await expect(this.dialogEditUser, 'The "Edit user" dialog stayed open after saving the user').toBeHidden();
   }
 
-  async assertUserUpdatedConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await this.toasts.assertNewIsShown('User updated', 'Saving the user did not raise a new notification', { timeout });
+  async assertUserUpdatedConfirmed(): Promise<void> {
+    await this.toasts.expectNewShown('User updated', 'Saving the user did not raise a new notification');
   }
 }
