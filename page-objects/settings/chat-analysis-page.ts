@@ -1,6 +1,6 @@
-import { Locator, Page, Response, expect } from '@playwright/test';
+import { expect, Locator, Page, Response } from '@playwright/test';
 
-import { CopyToDomainModal, DomainTabs, Toasts, assertTooltipIsOffered } from '@page-objects/common';
+import { assertTooltipIsOffered, CopyToDomainModal, DomainTabs, Toasts } from '@page-objects/common';
 import { ACTION_TIMEOUT, CHAT_ANALYSIS_READ_PATH, CHAT_ANALYSIS_TRANSFER_PATH } from '@utils/constants';
 import { URLS } from '@utils/env';
 import { ChatAnalysisLabelSection, ChatAnalysisSettings, RouteReadyOptions } from '@utils/interfaces';

@@ -1,12 +1,12 @@
-import { APIResponse, Locator, Page, Response, expect, test } from '@playwright/test';
+import { APIResponse, expect, Locator, Page, Response, test } from '@playwright/test';
 
 import {
+  assertTooltipIsOffered,
   CopyToDomainModal,
   DomainTabs,
-  Toasts,
-  assertTooltipIsOffered,
   isSwitchOn,
   setSwitch,
+  Toasts,
 } from '@page-objects/common';
 import {
   ACTION_TIMEOUT,

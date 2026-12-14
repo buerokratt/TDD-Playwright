@@ -2,8 +2,8 @@ import { test } from '@setup/test-setup';
 import {
   MALFORMED_CONTACT_EMAIL,
   MALFORMED_CONTACT_PHONE,
-  OUTSIDE_WORKING_HOURS_WITHOUT_CONTACTS,
   OUTSIDE_WORKING_HOURS_WITH_CONTACTS,
+  OUTSIDE_WORKING_HOURS_WITHOUT_CONTACTS,
 } from '@utils/constants';
 import { URLS } from '@utils/env';
 import { createEmail } from '@utils/test-data';

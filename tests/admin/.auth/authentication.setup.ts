@@ -8,7 +8,7 @@ import {
 } from '@utils/constants';
 import { seedEnglishLocale } from '@utils/helpers';
 
-// eslint-disable-next-line playwright/prefer-ending-with-an-expect -- the logged-in session is written after the landing page is reached
+// the logged-in session is written after the landing page is reached
 test('AUTHENTICATION', { tag: ['@SETUP'] }, async ({ page }) => {
   await seedEnglishLocale(page);
   await page.goto('/');

@@ -1,4 +1,4 @@
-import { Locator, Page, expect } from '@playwright/test';
+import { expect, Locator, Page } from '@playwright/test';
 
 import { ACTION_TIMEOUT } from '@utils/constants';
 import { chatMarkerPhrase } from '@utils/test-data';
