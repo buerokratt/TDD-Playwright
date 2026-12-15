@@ -1,4 +1,4 @@
-import { Locator, Page, expect } from '@playwright/test';
+import { expect, Locator, Page } from '@playwright/test';
 
 import { ACTION_TIMEOUT, TABLE_PAGE_TURN_TIMEOUT, TABLE_SETTLE_TIMEOUT } from '@utils/constants';
 import { ExpectRowOptions, FindRowOptions, PaginatedDataTableOptions, RouteReadyOptions } from '@utils/interfaces';
@@ -10,14 +10,12 @@ function escapeRegex(value: string): string {
 export class PaginatedDataTable {
   private readonly page: Page;
   private readonly table: Locator;
-  private readonly rowLabelSelector: string;
   private readonly defaultPageSize: string;
   private readonly pageSizeSelect?: Locator;
 
   constructor(page: Page, options: PaginatedDataTableOptions) {
     this.page = page;
     this.table = options.table;
-    this.rowLabelSelector = options.rowLabelSelector ?? 'td >> label';
     this.defaultPageSize = options.defaultPageSize ?? '50';
     this.pageSizeSelect = options.pageSizeSelect;
   }
@@ -159,6 +157,38 @@ export class PaginatedDataTable {
     }
 
     return this.getRowByText(text).first();
+  }
+
+  async countAcrossPages(locate: (rows: Locator) => Locator, { maxPages = 10 }: FindRowOptions = {}): Promise<number> {
+    await this.waitUntilReady();
+    await this.goToFirstPage();
+
+    const nextPageButton = this.nextPageButton();
+    let total = 0;
+
+    for (let pageIndex = 0; pageIndex < maxPages; pageIndex++) {
+      total += await locate(this.getRows()).count();
+
+      const canAdvance =
+        (await nextPageButton.isVisible().catch(() => false)) && (await nextPageButton.isEnabled().catch(() => false));
+
+      if (!canAdvance) {
+        break;
+      }
+
+      const rowsBefore = await this.rowsSignature();
+      await nextPageButton.click({ force: true }).catch(() => {});
+
+      if (!(await this.waitForRowsToChange(rowsBefore))) {
+        break;
+      }
+
+      await this.waitUntilReady();
+    }
+
+    await this.goToFirstPage();
+
+    return total;
   }
 
   async ensureRowsPerPage(pageSize: string = this.defaultPageSize): Promise<void> {

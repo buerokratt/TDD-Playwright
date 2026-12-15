@@ -1,20 +1,29 @@
-import { Locator, Page, Response, expect, test } from '@playwright/test';
+import { expect, Locator, Page, Response } from '@playwright/test';
 
-import { CopyToDomainModal } from '@page-objects/common';
+import {
+  assertTooltipIsOffered,
+  CopyToDomainModal,
+  DomainTabs,
+  isSwitchOn,
+  setSwitch,
+  Toasts,
+} from '@page-objects/common';
 import {
   ACTION_TIMEOUT,
   ANONYMIZER_APPROACHES,
-  AnonymizerApproach,
-  AnonymizerEntity,
   ANONYMIZER_CONFIG_PATH,
   ANONYMIZER_ENTITIES,
   ANONYMIZER_TRANSFER_PATH,
+  AnonymizerApproach,
+  AnonymizerEntity,
 } from '@utils/constants';
 import { URLS } from '@utils/env';
-import { AnonymizedText, AnonymizerSettings, RouteReadyOptions } from '@utils/interfaces';
+import { AnonymizerDomainSnapshot, AnonymizerSettings, RouteReadyOptions } from '@utils/interfaces';
 import { waitForAnonymizerReady } from '@utils/waits';
 
 const SELECT_PLACEHOLDER = '- Select option -';
+
+type AnonymizerWordList = keyof Pick<AnonymizerSettings, 'allowlist' | 'denylist'>;
 
 export class AnonymizerPage {
   private readonly page: Page;
@@ -29,8 +38,7 @@ export class AnonymizerPage {
   private readonly noteDenylist: Locator;
   private readonly noteTesting: Locator;
 
-  private readonly domainTabs: Locator;
-  private readonly domainTabActive: Locator;
+  private readonly domainTabs: DomainTabs;
   private readonly buttonCopyToDomain: Locator;
   private readonly copyToDomain: CopyToDomainModal;
 
@@ -40,13 +48,14 @@ export class AnonymizerPage {
   private readonly sectionEntities: Locator;
   private readonly sectionAllowlist: Locator;
   private readonly sectionDenylist: Locator;
+  private readonly sectionsWordList: Record<AnonymizerWordList, Locator>;
   private readonly optionsEntities: Locator;
 
   private readonly switchAnonymizationBeforeLlm: Locator;
   private readonly switchRecordAnonymously: Locator;
 
   private readonly buttonSaveSettings: Locator;
-  private readonly toastList: Locator;
+  private readonly toasts: Toasts;
 
   private readonly textareaInputText: Locator;
   private readonly textareaOutputText: Locator;
@@ -74,8 +83,7 @@ export class AnonymizerPage {
       { exact: true },
     );
 
-    this.domainTabs = this.page.locator('main .domain-tab-selector__tab');
-    this.domainTabActive = this.page.locator('main .domain-tab-selector__tab--active');
+    this.domainTabs = new DomainTabs(this.page);
     this.buttonCopyToDomain = this.page.getByRole('button', { name: 'Copy to domain', exact: true });
     this.copyToDomain = new CopyToDomainModal(this.page, {
       button: this.buttonCopyToDomain,
@@ -88,13 +96,14 @@ export class AnonymizerPage {
     this.sectionEntities = section('Entities to anonymize');
     this.sectionAllowlist = section('Add words to the allowlist');
     this.sectionDenylist = section('Add words to the denylist');
+    this.sectionsWordList = { allowlist: this.sectionAllowlist, denylist: this.sectionDenylist };
     this.optionsEntities = this.sectionEntities.locator('input[type="checkbox"]');
 
     this.switchAnonymizationBeforeLlm = this.switchRow('Anonymization before LLM').getByRole('switch');
     this.switchRecordAnonymously = this.switchRow('Record conversations anonymously').getByRole('switch');
 
     this.buttonSaveSettings = this.page.getByRole('button', { name: 'Save Settings', exact: true });
-    this.toastList = this.page.locator('ol.toast__list');
+    this.toasts = new Toasts(this.page);
 
     this.textareaInputText = this.page.getByPlaceholder('Enter text to be anonymized');
     this.textareaOutputText = this.page.getByPlaceholder('Anonymized text will appear here');
@@ -122,20 +131,31 @@ export class AnonymizerPage {
   }
 
   async assertDomainTabsAreShown(): Promise<void> {
-    await expect(this.domainTabs.first(), 'The page rendered no domain tab').toBeVisible();
-    await expect(this.domainTabActive, 'The domain tabs left no domain selected').toHaveCount(1);
+    await this.domainTabs.assertAreShown();
   }
 
   async assertApproachOptionsAreOffered(): Promise<void> {
     await expect(this.triggerApproachSelector, 'The settings hold no anonymization approach dropdown').toBeVisible();
 
-    await this.triggerApproachSelector.click();
+    await this.openApproachList();
     await expect(
       this.optionsApproachSelector,
       'The anonymization approach dropdown offers a different set of options',
     ).toHaveText([...ANONYMIZER_APPROACHES]);
 
-    await this.page.keyboard.press('Escape');
+    await this.closeApproachListWithEscape();
+  }
+
+  private async selectApproach(approach: AnonymizerApproach): Promise<void> {
+    if ((await this.approachText().innerText()).trim() === approach) {
+      return;
+    }
+
+    await this.openApproachList();
+    await this.optionsApproachSelector.filter({ hasText: new RegExp(`^${approach}$`) }).click();
+    await expect(this.approachText(), 'The approach dropdown kept the option it was clicked out of').toHaveText(
+      approach,
+    );
   }
 
   async assertEntitiesAreOffered(): Promise<void> {
@@ -170,7 +190,10 @@ export class AnonymizerPage {
       'The settings offer no toggle for recording conversations anonymously',
     ).toBeVisible();
 
-    await this.assertTooltipIsOffered('Record conversations anonymously', '"Record conversations anonymously" toggle');
+    await this.assertTooltipIsOfferedFor(
+      'Record conversations anonymously',
+      '"Record conversations anonymously" toggle',
+    );
   }
 
   async assertTestingCardIsShown(): Promise<void> {
@@ -183,31 +206,25 @@ export class AnonymizerPage {
   }
 
   async anonymize(text: string): Promise<void> {
+    if (await this.textareaInputText.inputValue()) {
+      await this.clearTestingInput();
+      await this.assertTestingInputIsCleared();
+    }
+
     await this.textareaInputText.fill(text);
+    await expect(this.textareaInputText, 'The testing card kept text other than the one entered').toHaveValue(text);
+    await this.toasts.markShown();
     await this.buttonAnonymize.click();
   }
 
-  async assertAnonymizationWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(this.toastList, 'Anonymizing the text raised no notification').toContainText(
-      'Text anonymized successfully',
-      { timeout },
-    );
+  async assertOutputIs(expected: string | RegExp): Promise<void> {
+    await expect(this.textareaOutputText, 'The testing card showed a different anonymized text').toHaveValue(expected, {
+      timeout: ACTION_TIMEOUT,
+    });
   }
 
-  async assertOutputWasAnonymized({ hidden, kept }: AnonymizedText): Promise<void> {
-    await expect(async () => {
-      const output = await this.textareaOutputText.inputValue();
-
-      expect(output, 'The testing card showed no anonymized text back').not.toBe('');
-
-      for (const value of hidden) {
-        expect(output, `The anonymized text still carries "${value}"`).not.toContain(value);
-      }
-
-      for (const value of kept) {
-        expect(output, `The anonymized text lost "${value}"`).toContain(value);
-      }
-    }).toPass({ timeout: ACTION_TIMEOUT });
+  async assertAnonymizationWasConfirmed(): Promise<void> {
+    await this.toasts.expectNewShown('Text anonymized successfully', 'Anonymizing the text raised no new notification');
   }
 
   async clearTestingInput(): Promise<void> {
@@ -221,24 +238,64 @@ export class AnonymizerPage {
   }
 
   async selectFirstDomain(): Promise<string> {
-    const tab = this.domainTabs.first();
-    const domain = (await tab.innerText()).trim();
+    const [domain] = await this.domainNames();
 
-    await this.openDomainTab(tab, domain);
+    await this.selectDomain(domain);
 
     return domain;
   }
 
   async domainNames(): Promise<string[]> {
-    return (await this.domainTabs.allInnerTexts()).map((name) => name.trim());
+    return this.domainTabs.names();
   }
 
   async selectDomain(domain: string): Promise<void> {
-    await this.openDomainTab(await this.domainTab(domain), domain);
+    if (await this.domainTabs.isActive(domain)) {
+      return;
+    }
+
+    const settingsLoaded = this.settingsLoaded();
+
+    await this.domainTabs.select(domain);
+    await settingsLoaded;
+    await this.waitForSettingsRendered();
   }
 
   async copySettingsTo(domain: string): Promise<void> {
+    await this.toasts.markShown();
     await this.copyToDomain.copyTo(domain);
+  }
+
+  async enterWord(list: AnonymizerWordList, word: string): Promise<void> {
+    const input = this.wordInput(this.wordListSection(list));
+
+    await input.fill(word);
+    await input.press('Enter');
+  }
+
+  async removeWord(list: AnonymizerWordList, word: string): Promise<void> {
+    await this.wordListSection(list)
+      .getByRole('button', { name: `Remove ${word}`, exact: true })
+      .click();
+  }
+
+  async typeWordWithoutEnter(list: AnonymizerWordList, word: string): Promise<void> {
+    const input = this.wordInput(this.wordListSection(list));
+
+    await input.fill(word);
+    await input.press('Tab');
+  }
+
+  async assertWordsListed(list: AnonymizerWordList, words: string[]): Promise<void> {
+    await expect(this.wordTags(this.wordListSection(list)), `The ${list} holds words other than expected`).toHaveText(
+      words,
+    );
+  }
+
+  async assertWordInputHolds(list: AnonymizerWordList, text: string): Promise<void> {
+    await expect(this.wordInput(this.wordListSection(list)), `The ${list} input does not hold "${text}"`).toHaveValue(
+      text,
+    );
   }
 
   async readSettings(): Promise<AnonymizerSettings> {
@@ -247,28 +304,29 @@ export class AnonymizerPage {
       entities: await this.checkedEntities(),
       allowlist: await this.listedWords(this.sectionAllowlist),
       denylist: await this.listedWords(this.sectionDenylist),
-      anonymizationBeforeLlm: await this.isSwitchOn(this.switchAnonymizationBeforeLlm),
-      recordAnonymously: await this.isSwitchOn(this.switchRecordAnonymously),
+      anonymizationBeforeLlm: await isSwitchOn(this.switchAnonymizationBeforeLlm),
+      recordAnonymously: await isSwitchOn(this.switchRecordAnonymously),
     };
   }
 
   async applySettings(settings: AnonymizerSettings): Promise<void> {
-    await this.chooseApproach(settings.approach);
+    await this.selectApproach(settings.approach);
     await this.setEntities(settings.entities);
-    await this.setWords(this.sectionAllowlist, settings.allowlist);
-    await this.setWords(this.sectionDenylist, settings.denylist);
-    await this.setSwitch(this.switchAnonymizationBeforeLlm, settings.anonymizationBeforeLlm);
-    await this.setSwitch(this.switchRecordAnonymously, settings.recordAnonymously);
+    await this.setWords('allowlist', settings.allowlist);
+    await this.setWords('denylist', settings.denylist);
+    await setSwitch(this.switchAnonymizationBeforeLlm, settings.anonymizationBeforeLlm);
+    await setSwitch(this.switchRecordAnonymously, settings.recordAnonymously);
   }
 
   async saveSettings(): Promise<void> {
+    await this.toasts.markShown();
     await this.buttonSaveSettings.click();
   }
 
-  async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(this.toastList, 'Saving the anonymizer settings raised no notification').toContainText(
+  async assertSaveWasConfirmed(): Promise<void> {
+    await this.toasts.expectNewShown(
       'Anonymizer settings saved successfully',
-      { timeout },
+      'Saving the anonymizer settings raised no new notification',
     );
   }
 
@@ -280,101 +338,24 @@ export class AnonymizerPage {
     }).toPass({ timeout: ACTION_TIMEOUT });
   }
 
-  async withSettingsRestored(body: (settingsBefore: AnonymizerSettings) => Promise<void>): Promise<void> {
-    const settingsBefore = await this.readSettings();
+  async snapshotSettings(domains: string[]): Promise<AnonymizerDomainSnapshot[]> {
+    const snapshots: AnonymizerDomainSnapshot[] = [];
 
-    try {
-      await body(settingsBefore);
-    } catch (error) {
-      await this.restoreSettings(settingsBefore).catch((restoreError: unknown) => {
-        this.annotateRestoreFailure('anonymizer settings left changed', restoreError);
-      });
-      throw error;
+    for (const domainName of domains) {
+      await this.selectDomain(domainName);
+      snapshots.push({ domainName, settings: await this.readSettings() });
     }
 
-    await this.restoreSettings(settingsBefore);
+    return snapshots;
   }
 
-  async withSettingsRestoredForDomains(
-    domains: string[],
-    body: (settingsBefore: Record<string, AnonymizerSettings>) => Promise<void>,
-  ): Promise<void> {
-    const settingsBefore: Record<string, AnonymizerSettings> = {};
-
-    for (const domain of domains) {
-      await this.selectDomain(domain);
-      settingsBefore[domain] = await this.readSettings();
-    }
-
-    try {
-      await body(settingsBefore);
-    } catch (error) {
-      await this.restoreSettingsForDomains(settingsBefore);
-      throw error;
-    }
-
-    expect(
-      await this.restoreSettingsForDomains(settingsBefore),
-      'The anonymizer settings could not be put back on every domain',
-    ).toEqual([]);
+  private async openApproachList(): Promise<void> {
+    await this.triggerApproachSelector.click();
+    await expect(this.optionsApproachSelector.first(), 'The approach dropdown never opened its list').toBeVisible();
   }
 
-  private async openDomainTab(tab: Locator, domain: string): Promise<void> {
-    const wasActive = ((await tab.getAttribute('class')) ?? '').includes('domain-tab-selector__tab--active');
-
-    if (wasActive) {
-      return;
-    }
-
-    const settingsLoaded = this.settingsLoaded();
-
-    await tab.click();
-    await expect(tab, `The domain tabs never moved to "${domain}"`).toHaveClass(/domain-tab-selector__tab--active/);
-    await settingsLoaded;
-    await this.waitForSettingsRendered();
-  }
-
-  private async domainTab(domain: string): Promise<Locator> {
-    const names = await this.domainNames();
-    const index = names.indexOf(domain);
-
-    expect(index, `The settings are offered for no domain named "${domain}"`).toBeGreaterThan(-1);
-
-    return this.domainTabs.nth(index);
-  }
-
-  private async restoreSettingsForDomain(domain: string, settings: AnonymizerSettings): Promise<void> {
-    await this.selectDomain(domain);
-    await this.applySettings(settings);
-    await this.saveSettings();
-    await this.assertSaveWasConfirmed();
-  }
-
-  private async restoreSettingsForDomains(settings: Record<string, AnonymizerSettings>): Promise<string[]> {
-    const leftChanged: string[] = [];
-
-    for (const [domain, settingsBefore] of Object.entries(settings)) {
-      await this.restoreSettingsForDomain(domain, settingsBefore).catch((error: unknown) => {
-        this.annotateRestoreFailure(`anonymizer settings left changed on "${domain}"`, error);
-        leftChanged.push(domain);
-      });
-    }
-
-    return leftChanged;
-  }
-
-  private annotateRestoreFailure(type: string, error: unknown): void {
-    test.info().annotations.push({
-      type,
-      description: error instanceof Error ? error.message.split('\n')[0] : String(error),
-    });
-  }
-
-  private async restoreSettings(settings: AnonymizerSettings): Promise<void> {
-    await this.open();
-    await this.applySettings(settings);
-    await this.saveSettings();
-    await this.assertSaveWasConfirmed();
+  private async closeApproachListWithEscape(): Promise<void> {
+    await this.page.keyboard.press('Escape');
   }
 
   private async waitForSettingsRendered(): Promise<void> {
@@ -386,11 +367,15 @@ export class AnonymizerPage {
     );
   }
 
-  private settingsLoaded({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<Response> {
-    return this.page.waitForResponse(
+  private async settingsLoaded({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<Response> {
+    const response = await this.page.waitForResponse(
       (response) => response.url().includes(ANONYMIZER_CONFIG_PATH) && response.request().method() === 'GET',
       { timeout },
     );
+
+    expect(response.ok(), `The anonymizer settings never loaded (${response.status()})`).toBeTruthy();
+
+    return response;
   }
 
   private approachText(): Locator {
@@ -408,8 +393,12 @@ export class AnonymizerPage {
     return approach;
   }
 
-  private entityOption(entity: string): Locator {
+  private entityOption(entity: AnonymizerEntity): Locator {
     return this.sectionEntities.locator(`input[type="checkbox"][name="${entity}"]`);
+  }
+
+  private wordListSection(list: AnonymizerWordList): Locator {
+    return this.sectionsWordList[list];
   }
 
   private wordInput(section: Locator): Locator {
@@ -436,18 +425,6 @@ export class AnonymizerPage {
     return (await this.wordTags(section).allInnerTexts()).map((word) => word.trim());
   }
 
-  private async chooseApproach(approach: AnonymizerApproach): Promise<void> {
-    if ((await this.approachText().innerText()).trim() === approach) {
-      return;
-    }
-
-    await this.triggerApproachSelector.click();
-    await this.optionsApproachSelector.filter({ hasText: new RegExp(`^${approach}$`) }).click();
-    await expect(this.approachText(), 'The approach dropdown kept the option it was clicked out of').toHaveText(
-      approach,
-    );
-  }
-
   private async setEntities(entities: readonly AnonymizerEntity[]): Promise<void> {
     await expect(async () => {
       for (const entity of ANONYMIZER_ENTITIES) {
@@ -465,43 +442,30 @@ export class AnonymizerPage {
     }).toPass({ timeout: ACTION_TIMEOUT });
   }
 
-  private async setWords(section: Locator, words: string[]): Promise<void> {
+  private async setWords(list: AnonymizerWordList, words: string[]): Promise<void> {
+    const section = this.wordListSection(list);
     const clearAll = section.locator('button.tag-input__clear-all');
 
     if (await clearAll.count()) {
       await clearAll.click();
     }
 
-    const input = this.wordInput(section);
-
     for (const word of words) {
-      await input.fill(word);
-      await input.press('Enter');
+      await this.enterWord(list, word);
     }
 
     await expect(this.wordTags(section), 'The word list kept words other than the ones entered').toHaveText(words);
-  }
-
-  private async isSwitchOn(toggle: Locator): Promise<boolean> {
-    return (await toggle.getAttribute('aria-checked')) === 'true';
-  }
-
-  private async setSwitch(toggle: Locator, on: boolean): Promise<void> {
-    await expect(async () => {
-      if ((await this.isSwitchOn(toggle)) !== on) {
-        await toggle.click();
-      }
-
-      expect(await this.isSwitchOn(toggle), 'The toggle kept the state it was clicked out of').toBe(on);
-    }).toPass({ timeout: ACTION_TIMEOUT });
   }
 
   private switchRow(label: string): Locator {
     return this.page.locator('main div.track:has(> div.icon-switch)').filter({ hasText: label });
   }
 
-  private async assertTooltipIsOffered(label: string, describedAs: string): Promise<void> {
-    await this.switchRow(label).locator('span[data-state="closed"]').first().hover();
-    await expect(this.page.getByRole('tooltip'), `The ${describedAs} carries no tooltip`).toBeVisible();
+  private async assertTooltipIsOfferedFor(label: string, describedAs: string): Promise<void> {
+    await assertTooltipIsOffered(
+      this.page,
+      this.switchRow(label).locator('span[data-state="closed"]').first(),
+      describedAs,
+    );
   }
 }

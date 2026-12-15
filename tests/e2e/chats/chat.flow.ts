@@ -1,49 +1,40 @@
-import { AdminPageFactory } from '@page-objects/admin-page-factory';
-import { WidgetPage } from '@page-objects/widget';
 import { test } from '@setup/test-setup';
-import { ADMIN_AUTH_STATE } from '@utils/constants';
+import { CSA_AVAILABLE_ALL_TIME, CSA_UNAVAILABLE } from '@utils/constants';
 import { URLS } from '@utils/env';
-import { seedEnglishLocale } from '@utils/helpers';
 import { createChatMarker } from '@utils/test-data';
 
-test('[e2e] [chats] A routed chat carries messages both ways between customer and operator', async ({ browser }) => {
+test('[e2e] [chats] A routed chat carries messages both ways between customer and operator', async ({
+  page,
+  header,
+  unansweredChatsPage,
+  activeChatsPage,
+  officeOpeningHoursPage,
+  customerPage,
+  widgetPage,
+}) => {
   const customerMarker = createChatMarker('the customer wrote');
   const operatorMarker = createChatMarker('the operator wrote');
   const neverSentMarker = createChatMarker('nobody wrote');
 
-  const customerContext = await browser.newContext();
-  const csaContext = await browser.newContext({ storageState: ADMIN_AUTH_STATE });
-
-  // The operator inherits English from the storage state auth.setup saved, but the customer
-  // starts from a blank context, where the widget would default to Estonian.
-  await seedEnglishLocale(customerContext);
-
-  try {
-    const cPage = await customerContext.newPage();
-    const page = await csaContext.newPage();
-
-    const csaPage = new AdminPageFactory(page);
-    const customerPage = new WidgetPage(cPage);
-    const unansweredChats = csaPage.getUnansweredChatsPage();
-    const activeChats = csaPage.getActiveChatsPage();
-
+  await officeOpeningHoursPage.whileSettingsAre(CSA_AVAILABLE_ALL_TIME, async () => {
     await test.step('The operator is present before the customer writes', async () => {
       await page.bringToFront();
-      await csaPage.getPageHeader().ensureCsaPresent();
+      await header.ensureCsaPresent();
     });
 
     await test.step('The operator is watching the queue', async () => {
       await page.goto(URLS.admin + 'chat/unanswered');
+      await unansweredChatsPage.waitForReady();
     });
 
     // Each step raises the window it is about to act through. Both the widget and the queue
     // are told about new messages by a push, and a window Chrome treats as hidden receives
     // that push late or not at all — the chat then stays on screen as it was before.
     await test.step('The customer asks for an agent and gets routed', async () => {
-      await cPage.bringToFront();
-      await cPage.goto(URLS.customer);
-      await customerPage.openChat();
-      await customerPage.requestCsaChat(await csaPage.getOfficeOpeningHoursPage().noCsaAvailableMessage());
+      await customerPage.bringToFront();
+      await customerPage.goto(URLS.customer);
+      await widgetPage.openChat();
+      await widgetPage.forwardChatToCsa(await officeOpeningHoursPage.noCsaAvailableMessage());
     });
 
     // The widget hides its message box while a question of the bot's is still unanswered, and
@@ -53,49 +44,39 @@ test('[e2e] [chats] A routed chat carries messages both ways between customer an
     // has been told an operator is on the other end.
     await test.step('The operator picks that very chat out of the queue', async () => {
       await page.bringToFront();
-      await unansweredChats.takeOverChat(await customerPage.chatId());
-      await activeChats.expectChatIsActive();
+      await unansweredChatsPage.takeOverChat(await widgetPage.chatId());
+      await activeChatsPage.expectChatIsActive();
     });
 
     await test.step('The customer writes to the operator who took the chat', async () => {
-      await cPage.bringToFront();
-      await customerPage.sendMessage(customerMarker);
+      await customerPage.bringToFront();
+      await widgetPage.sendMessage(customerMarker);
 
       await page.bringToFront();
-      await activeChats.expectOperatorReceived(customerMarker);
+      await activeChatsPage.expectOperatorReceived(customerMarker);
     });
 
     await test.step('The operator answers and only that answer reaches the customer', async () => {
-      await activeChats.replyAsOperator(operatorMarker);
+      await activeChatsPage.replyAsOperator(operatorMarker);
 
-      await cPage.bringToFront();
-      await customerPage.expectMessageDelivered(operatorMarker);
-      await customerPage.expectMessageNeverDelivered(neverSentMarker);
+      await customerPage.bringToFront();
+      await widgetPage.expectMessageDelivered(operatorMarker);
+      await widgetPage.expectMessageNeverDelivered(neverSentMarker);
     });
-  } finally {
-    await Promise.all([customerContext.close(), csaContext.close()]);
-  }
+  });
 });
 
-test('[e2e] [chats] The widget offers no operator while the CSA is unavailable', async ({ browser }) => {
-  const csaContext = await browser.newContext({ storageState: ADMIN_AUTH_STATE });
-  const customerContext = await browser.newContext();
+test('[e2e] [chats] The widget offers no operator while the CSA is unavailable', async ({
+  officeOpeningHoursPage,
+  customerPage,
+  widgetPage,
+}) => {
+  const botCannotAnswer = await officeOpeningHoursPage.botCannotAnswerMessage();
 
-  try {
-    await seedEnglishLocale(customerContext);
-
-    const officeHours = new AdminPageFactory(await csaContext.newPage()).getOfficeOpeningHoursPage();
-    const botCannotAnswer = await officeHours.botCannotAnswerMessage();
-
-    await officeHours.whileCsaUnavailable(async () => {
-      const cPage = await customerContext.newPage();
-      const customerPage = new WidgetPage(cPage);
-
-      await cPage.goto(URLS.customer);
-      await customerPage.openChat();
-      await customerPage.expectNoOperatorOffered(botCannotAnswer);
-    });
-  } finally {
-    await Promise.all([customerContext.close(), csaContext.close()]);
-  }
+  await officeOpeningHoursPage.whileSettingsAre(CSA_UNAVAILABLE, async () => {
+    await customerPage.goto(URLS.customer);
+    await widgetPage.openChat();
+    await widgetPage.requestCsa();
+    await widgetPage.expectNoOperatorOffered(botCannotAnswer);
+  });
 });

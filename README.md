@@ -6,9 +6,8 @@ Playwright is an end-to-end browser automation framework; in this project it is 
 
 The project is structured around a practical mix of:
 
-- **smoke coverage** for key pages and navigation paths
-- **UI validation tests** for the admin-side service builder
-- **API smoke checks** for major admin, analytics, and chat views
+- **smoke coverage** for key pages and navigation paths, including a check that Ruuter calls succeed
+- **UI validation tests** for administration settings, conversations, and the widget
 - **limited end-to-end flows** for real user journeys
 - **Page Object Model (POM)** abstractions for reuse and maintainability
 - **local, Docker, and GitHub Actions execution**
@@ -23,12 +22,7 @@ Use this repository in three ways:
 - CI setup and configuration: [CI setup guide](docs/ci_setup.md)
 - Current coverage and scope: [Coverage summary](docs/coverage.md)
 
-CI trigger model:
-
-- label-triggered runs via issue label `run-at-tests`
-- manual runs via workflow dispatch
-- scheduled all-tests run on weekdays at `03:30 UTC` (`06:30` Tallinn during EEST)
-- issue runs are marked with `testing...` while execution is in progress
+CI runs type, lint and format checks on every pull request; tests against a stand are run locally or in Docker.
 
 ---
 
@@ -36,13 +30,11 @@ CI trigger model:
 
 At the moment the repository includes:
 
-- coverage split across **smoke**, **UI visibility/functionality**, **API smoke**, and **E2E flow** suites, with limited widget-related coverage through broader flows
-- a strong current focus on the **Services** area in the admin application
+- coverage split across **smoke**, **UI visibility/functionality**, **widget**, and **E2E flow** suites
+- a current focus on **administration settings**, **conversations**, and the **widget**
 - environment targeting for both **test** and **stage** deployments
-- reusable page objects for admin navigation, chats, services, training, and widget interactions
-- two active CI workflows:
-  - issue/manual execution: `project-v2-acceptance-testing.yml`
-  - weekday scheduled full run: `scheduled-all-tests.yml`
+- reusable page objects for admin navigation, chats, settings, and widget interactions
+- one CI workflow: `pr-checks.yml` (type, lint and format checks on pull requests)
 
 For current counts and detailed suite breakdown, see [`docs/coverage.md`](docs/coverage.md).
 
@@ -55,22 +47,24 @@ For current counts and detailed suite breakdown, see [`docs/coverage.md`](docs/c
 ├── docs/                       # Project notes and coverage documentation
 ├── page-objects/               # Page Object Model classes
 │   ├── chats/
+│   ├── common/
+│   ├── landing/
 │   ├── login/
 │   ├── menu/
-│   ├── services/
-│   ├── training/
+│   ├── settings/
 │   └── widget/
 ├── tests/
 │   ├── .setup/                 # Shared test setup helpers
-│   ├── admin/                  # Auth, translation, and admin UI tests
-│   ├── api/                    # API smoke checks
+│   ├── admin/                  # Auth and admin UI tests
 │   ├── e2e/                    # End-to-end flows
-│   └── smoke/                  # Cross-area smoke tests
+│   ├── smoke/                  # Cross-area smoke tests
+│   └── widget/                 # Widget functionality tests
 ├── .github/workflows/          # CI workflows
 ├── docker-compose.yml
 ├── Dockerfile
-├── playwright.config.js
-├── playwright.config.api.js
+├── playwright.config.ts
+├── playwright.browsers.ts
+├── playwright.seed.config.ts
 └── package.json
 ```
 
@@ -87,17 +81,16 @@ The Playwright UI configuration supports two environments:
 
 The default environment is resolved from `ENV`, with a fallback to `test` inside the config.
 
-Base URLs are defined centrally in `playwright.config.js`.
+Base URLs live in `utils/env/urls.ts`. `playwright.config.ts` sets `baseURL` to `URLS.admin`.
 
-### Projects in `playwright.config.js`
+### Projects in `playwright.config.ts`
 
 The repository currently defines these Playwright projects:
 
-- `auth`
-- `setup`
-- `<suite>-<browser>`, where suite is `smoke`, `flow`, `tests` or `widget` and browser is `chromium`, `firefox` or `webkit` (e.g. `smoke-chromium`, `tests-webkit`)
+- `AUTH`, which logs in and writes the stored session
+- `<SUITE>-<BROWSER>`, the suite and browser in capitals: `SMOKE`, `TESTS`, `WIDGET`, or `FLOW`, and `CHROMIUM`, `FIREFOX`, or `WEBKIT` (e.g. `SMOKE-CHROMIUM`, `TESTS-WEBKIT`)
 
-The API suite also has a separate Playwright configuration in `playwright.config.api.js`.
+Suite projects depend on `AUTH`. `WIDGET` also depends on `TESTS`, and `FLOW` depends on `WIDGET`. `SEED` is defined in `playwright.seed.config.ts`, not in the main config.
 
 ---
 
@@ -130,17 +123,32 @@ How implementation is done in this repository:
 - Shared setup logic lives under `tests/.setup/`
 - Admin authentication state is stored under `tests/admin/.auth/`
 - Translation-related setup exists under `tests/admin/.translation/`
-- Console errors are monitored in shared setup helpers
-- Main UI suite runs with **4 workers in CI** and **50% of available workers locally** by default
+- Main UI suite runs with **4 workers in CI** and **2 workers locally**. `WIDGET` and `FLOW` use 1 worker
 - API Playwright config runs with **single-worker execution in CI**
 
 Shared test infrastructure includes:
 
-- environment URL resolution in `utils/env/urls.js`
-- route-aware page readiness waits in `utils/waits/admin-page-ready.js`
-- deterministic service test data in `utils/test-data/service-data.js`
-- paginated admin table helpers in `page-objects/common/paginated-data-table.js`
-- service-specific helper utilities in `tests/admin/services/service-test-helpers.js`
+- environment URL resolution in `utils/env/urls.ts`
+- page landmark waits in `utils/waits/admin-page-ready.ts`
+- paginated admin table helpers in `page-objects/common/paginated-data-table.ts`
+
+---
+
+## Playwright test agents
+
+The Playwright planner, generator and healer agents are not committed: each developer generates them for the agent tool they use.
+
+```bash
+npx playwright init-agents --loop=claude -c playwright.seed.config.ts --project=SEED
+```
+
+`--loop` also takes `codex`, `copilot`, `opencode` and `vscode`. For Claude Code the command writes `.claude/agents/` and `.mcp.json`, both git-ignored. The `SEED` project lives in `playwright.seed.config.ts`, apart from the suite, and points the agents at `tests/.setup/logged-in-admin.seed.ts`, which opens the admin with the stored session.
+
+`init-agents` writes the MCP configuration without the custom `--config` path, so add it to the server's `args` in `.mcp.json` by hand:
+
+```json
+"args": ["playwright", "run-test-mcp-server", "--config", "playwright.seed.config.ts"]
+```
 
 ---
 
@@ -149,8 +157,6 @@ Shared test infrastructure includes:
 - There is **no automated line/branch code coverage instrumentation** in the repository yet
 - Coverage today is best understood as **functional test coverage by feature area**
 - Some areas have only smoke-level coverage
-- The service creation E2E flow is present but currently **skipped**
-- Training functionality coverage is still relatively light compared to Services
 
 ---
 
@@ -160,8 +166,7 @@ Shared test infrastructure includes:
 - [Running tests guide](docs/running_tests.md)
 - [CI setup guide](docs/ci_setup.md)
 - [Testing strategy](docs/testing_strategy.md)
-- [Issue/manual CI workflow](.github/workflows/project-v2-acceptance-testing.yml)
-- [Scheduled all-tests CI workflow](.github/workflows/scheduled-all-tests.yml)
+- [PR checks workflow](.github/workflows/pr-checks.yml)
 
 ---
 

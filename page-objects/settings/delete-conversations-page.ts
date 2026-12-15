@@ -1,10 +1,9 @@
-import { Locator, Page, expect } from '@playwright/test';
+import { expect, Locator, Page } from '@playwright/test';
 
-import { PaginatedDataTable } from '@page-objects/common';
+import { PaginatedDataTable, Toasts } from '@page-objects/common';
 import {
-  ACTION_TIMEOUT,
-  EXPIRING_CONVERSATIONS_TABLE_COLUMNS,
   EXPIRING_CONVERSATIONS_PERIOD_RANGE_SHORTCUTS,
+  EXPIRING_CONVERSATIONS_TABLE_COLUMNS,
   EXPIRING_CONVERSATIONS_TABLE_RESULT_COUNTS,
 } from '@utils/constants';
 import { URLS } from '@utils/env';
@@ -49,7 +48,7 @@ export class DeleteConversationsPage {
   private readonly expiringConversationsTable: PaginatedDataTable;
 
   private readonly buttonSave: Locator;
-  private readonly toastList: Locator;
+  private readonly toasts: Toasts;
 
   constructor(page: Page) {
     this.page = page;
@@ -105,12 +104,11 @@ export class DeleteConversationsPage {
     this.expiringConversationsTable = new PaginatedDataTable(this.page, {
       table: this.table,
       pageSizeSelect: this.selectPageSize,
-      rowLabelSelector: 'td',
       defaultPageSize: EXPIRING_CONVERSATIONS_TABLE_RESULT_COUNTS[0],
     });
 
     this.buttonSave = this.page.getByRole('button', { name: 'Save', exact: true });
-    this.toastList = this.page.locator('ol.toast__list');
+    this.toasts = new Toasts(this.page);
   }
 
   async waitForReady(options: RouteReadyOptions = {}): Promise<void> {
@@ -324,14 +322,12 @@ export class DeleteConversationsPage {
   }
 
   async saveSettings(): Promise<void> {
+    await this.toasts.markShown();
     await this.buttonSave.click();
   }
 
-  async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(this.toastList, 'Saving the deletion rules raised no notification').toContainText(
-      'Updated Successfully',
-      { timeout },
-    );
+  async assertSaveWasConfirmed(): Promise<void> {
+    await this.toasts.expectNewShown('Updated Successfully', 'Saving the deletion rules raised no notification');
   }
 
   async assertStoredSettings(expected: DeleteConversationsSettings): Promise<void> {

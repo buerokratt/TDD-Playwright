@@ -7,20 +7,22 @@
     "lib": ["ES2022", "DOM"],
     "baseUrl": ".",
     "paths": {
-      "@utils/*": ["utils/*"],
-      "@page-objects/*": ["page-objects/*"],
+      "@auth/*": ["tests/admin/.auth/*"],
       "@setup/*": ["tests/.setup/*"],
-      "@auth/*": ["tests/admin/.auth/*"]
+      "@page-objects/*": ["page-objects/*"],
+      "@utils/*": ["utils/*"]
     },
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "isolatedModules": true,
     "strict": true,
+    "noUnusedParameters": true,
+    "noUnusedLocals": true,
     "skipLibCheck": true,
     "noEmit": true,
     "resolveJsonModule": true,
     "types": ["node"]
   },
-  "include": ["tests/**/*", "utils/**/*", "page-objects/**/*", "*.ts"],
+  "include": ["page-objects/**/*", "tests/**/*", "tests/.setup/**/*", "tests/admin/.auth/**/*", "utils/**/*", "*.ts"],
   "exclude": ["node_modules"]
 }

@@ -1,0 +1,29 @@
+import type { ActiveChatsPage, HistoryPage, PendingChatsPage, UnansweredChatsPage } from '@page-objects/chats';
+import type { Header, SideMenu } from '@page-objects/menu';
+import type {
+  AnonymizerPage,
+  ChatAnalysisPage,
+  DeleteConversationsPage,
+  MultiDomainsPage,
+  OfficeOpeningHoursPage,
+  SessionLengthPage,
+  SkmConfigurationPage,
+  UsersPage,
+} from '@page-objects/settings';
+
+export interface AdminFixtures {
+  readonly header: Header;
+  readonly sideMenu: SideMenu;
+  readonly unansweredChatsPage: UnansweredChatsPage;
+  readonly activeChatsPage: ActiveChatsPage;
+  readonly pendingChatsPage: PendingChatsPage;
+  readonly historyPage: HistoryPage;
+  readonly usersPage: UsersPage;
+  readonly chatAnalysisPage: ChatAnalysisPage;
+  readonly officeOpeningHoursPage: OfficeOpeningHoursPage;
+  readonly sessionLengthPage: SessionLengthPage;
+  readonly skmConfigurationPage: SkmConfigurationPage;
+  readonly deleteConversationsPage: DeleteConversationsPage;
+  readonly anonymizerPage: AnonymizerPage;
+  readonly multiDomainsPage: MultiDomainsPage;
+}

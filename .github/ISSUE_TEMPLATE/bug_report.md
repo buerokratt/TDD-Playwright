@@ -1,19 +1,19 @@
 ---
 name: Bug report
-about: For reporting bugs
-title: "[BUG]"
+about: Report something that does not work as expected
+title: '[BUG]'
 labels: bug
-assignees: ''
-
+type: Bug
 ---
 
-**Bug description:**
+**BUG DESCRIPTION:**
 
+**STEPS TO REPRODUCE:**
 
-**Expected behavior:**
+**ACTUAL BEHAVIOR:**
 
+**EXPECTED BEHAVIOR:**
 
-**Screenshots:**
+**ADDITIONAL INFORMATION:**
 
-
-**Additional information:**
+**SCREENSHOTS:**

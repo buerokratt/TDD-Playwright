@@ -1,165 +1,169 @@
-import { Locator, Page, expect } from '@playwright/test';
+import { expect, Locator, Page, Request } from '@playwright/test';
 
-import { ACTION_TIMEOUT } from '@utils/constants';
-import { URLS } from '@utils/env';
-import { RouteReadyOptions } from '@utils/interfaces';
+import { Toasts } from '@page-objects/common';
+import { ACTION_TIMEOUT, WIDGET_DOMAINS_PATH } from '@utils/constants';
+import { WidgetDomain } from '@utils/interfaces';
 import { waitForMultiDomainsReady } from '@utils/waits';
+
+type DomainEntry = Pick<WidgetDomain, 'name' | 'url'>;
+
+const DOMAIN_NAME_INPUT = 'input[name$=".name"]';
+const DOMAIN_URL_INPUT = 'input[name$=".url"]';
+const DELETE_BUTTON = 'button.btn--error';
 
 export class MultiDomainsPage {
   private readonly page: Page;
 
-  private readonly inputsDomainName: Locator;
-  private readonly inputsDomainUrl: Locator;
-
-  private readonly buttonsDeleteDomain: Locator;
-  private readonly buttonAddNew: Locator;
-  private readonly buttonSave: Locator;
-
-  private readonly headingMultidomains: Locator;
-  private readonly toastList: Locator;
+  private readonly domainRows: Locator;
+  private readonly addNewButton: Locator;
+  private readonly saveButton: Locator;
+  private readonly toasts: Toasts;
 
   constructor(page: Page) {
     this.page = page;
 
-    this.headingMultidomains = this.page.getByRole('heading', { name: 'Multidomains', exact: true });
-
-    this.inputsDomainName = this.page.locator('main input[name^="widgetDomains."][name$=".name"]');
-    this.inputsDomainUrl = this.page.locator('main input[name^="widgetDomains."][name$=".url"]');
-
-    this.buttonsDeleteDomain = this.page.locator('main button.btn--error');
-    this.buttonAddNew = this.page.getByRole('button', { name: 'Add new', exact: true });
-    this.buttonSave = this.page.getByRole('button', { name: 'Save', exact: true });
-
-    this.toastList = this.page.locator('ol.toast__list');
-  }
-
-  async waitForReady(options: RouteReadyOptions = {}): Promise<void> {
-    await waitForMultiDomainsReady(this.page, options);
+    this.domainRows = this.page.locator('main .card__body > .track');
+    this.addNewButton = this.page.getByRole('button', { name: 'Add new', exact: true });
+    this.saveButton = this.page.getByRole('button', { name: 'Save', exact: true });
+    this.toasts = new Toasts(this.page);
   }
 
   async open(): Promise<void> {
-    await this.page.goto(URLS.admin + 'chat/multi-domains');
+    await this.page.goto('chat/multi-domains');
     await this.waitForReady();
   }
 
-  async assertPageIsShown(): Promise<void> {
-    await expect(this.headingMultidomains, 'Multidomains never rendered its heading').toBeVisible();
-    await expect(this.buttonAddNew, 'The page offers no way to add a domain').toBeVisible();
-    await expect(this.buttonSave, 'The page offers no way to save the domains').toBeVisible();
+  async expectPageComplete(): Promise<void> {
+    const numberOfDomains = await this.numberOfDomains();
+    for (let index = 0; index < numberOfDomains; index++) {
+      const domainRow = this.domainRows.nth(index);
+
+      await expect(domainRow.getByRole('textbox', { name: `${index + 1}. Domain name`, exact: true })).toBeVisible();
+      await expect(domainRow.locator(DOMAIN_URL_INPUT)).toBeVisible();
+      await expect(domainRow.locator(DELETE_BUTTON)).toBeVisible();
+    }
+
+    await expect(this.addNewButton).toBeVisible();
+    await expect(this.saveButton).toBeVisible();
   }
 
-  async domainRowCount({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<number> {
-    await expect(
-      this.inputsDomainName.first(),
-      'Multidomains rendered its heading but never received a domain row',
-    ).toBeVisible({ timeout });
+  async addNewDomain(domain: DomainEntry): Promise<void> {
+    const numberOfDomains = await this.numberOfDomains();
 
-    return this.inputsDomainName.count();
+    await this.addNewButton.click();
+    await expect(this.domainRows).toHaveCount(numberOfDomains + 1);
+    await this.fillDomainRow(this.domainRows.last(), domain);
   }
 
-  async assertRowsAreComplete(): Promise<void> {
-    const rows = await this.domainRowCount();
-
-    await expect(this.inputsDomainUrl, 'A domain was listed without its URL field').toHaveCount(rows);
-    await expect(this.buttonsDeleteDomain, 'A domain was listed with no way to remove it').toHaveCount(rows);
+  async updateExistingDomain(current: DomainEntry, next: DomainEntry): Promise<void> {
+    const domainRow = await this.domainRowWith('name', current.name);
+    await this.fillDomainRow(domainRow, next);
   }
 
-  async assertOnlyDomainCannotBeDeleted(): Promise<void> {
-    await expect(this.inputsDomainName, 'The form was expected to hold a single domain').toHaveCount(1);
-    await expect(
-      this.buttonsDeleteDomain.first(),
-      'The last domain left was still offered for deletion',
-    ).toBeDisabled();
+  async deleteExistingDomain(domain: DomainEntry): Promise<void> {
+    const numberOfDomains = await this.numberOfDomains();
+
+    await (await this.domainRowWith('name', domain.name)).locator(DELETE_BUTTON).click();
+    await expect(this.domainRows).toHaveCount(numberOfDomains - 1);
   }
 
-  async addDomainRow(): Promise<void> {
-    const rowsBefore = await this.domainRowCount();
-
-    await this.buttonAddNew.click();
-    await expect(this.inputsDomainName, 'The page never added the domain row it was asked for').toHaveCount(
-      rowsBefore + 1,
-    );
-  }
-
-  async removeDomainRowsUntilOneLeft(): Promise<void> {
-    for (let rows = await this.domainRowCount(); rows > 1; rows--) {
-      await this.buttonsDeleteDomain.last().click();
-      await expect(this.inputsDomainName, 'The form kept the domain row that was removed').toHaveCount(rows - 1);
+  async deleteDomainsUntilOneRemains(): Promise<void> {
+    const numberOfDomains = await this.numberOfDomains();
+    for (let left = numberOfDomains; left > 1; left--) {
+      await this.domainRows.last().locator(DELETE_BUTTON).click();
+      await expect(this.domainRows).toHaveCount(left - 1);
     }
   }
 
-  async fillLastDomainRow(domainName: string, domainUrl: string): Promise<void> {
-    await this.inputsDomainName.last().fill(domainName);
-    await this.inputsDomainUrl.last().fill(domainUrl);
+  async expectDeleteIsDisabled(): Promise<void> {
+    await expect(this.domainRows.locator(DELETE_BUTTON)).toBeDisabled();
+    await expect(this.domainRows).toHaveCount(1);
   }
 
-  async saveDomains(): Promise<void> {
-    await this.buttonSave.click();
+  async markShownToastsAndSave(): Promise<void> {
+    await this.toasts.markShown();
+    await this.saveButton.click();
   }
 
-  async assertSaveWasConfirmed({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    await expect(this.toastList, 'Saving the domains raised no notification').toContainText('Updated Successfully', {
-      timeout,
-    });
+  async expectSaveSucceeded(): Promise<void> {
+    await this.markShownToastsAndSave();
+    await this.toasts.expectNewShown('Updated Successfully', 'Saving the domains raised no notification');
   }
 
-  async assertDomainStored(domainName: string, domainUrl: string): Promise<void> {
-    const row = await this.domainRowIndex(domainName);
+  async expectDomainNotListed({ name }: DomainEntry): Promise<void> {
+    await expect
+      .poll(async () => (await this.listedDomains()).filter((domain) => domain.name === name), {
+        timeout: ACTION_TIMEOUT,
+      })
+      .toEqual([]);
+  }
 
-    expect(row, `The domains list holds no "${domainName}"`).toBeGreaterThan(-1);
-    await expect(this.inputsDomainUrl.nth(row), `"${domainName}" came back with a different URL`).toHaveValue(
-      domainUrl,
+  async expectDomainsListed(domains: WidgetDomain[]): Promise<void> {
+    for (const { name, url } of domains) await this.expectDomainListed({ name, url });
+    expect(await this.listedDomains()).toHaveLength(domains.length);
+  }
+
+  async expectDomainListed(domain: DomainEntry): Promise<void> {
+    await expect
+      .poll(async () => (await this.listedDomains()).filter(({ name }) => name === domain.name), {
+        timeout: ACTION_TIMEOUT,
+      })
+      .toEqual([domain]);
+  }
+
+  async expectLastRowWithMessage(message: string): Promise<void> {
+    await expect(this.domainRows.last().getByText(message, { exact: true })).toBeVisible();
+  }
+
+  async expectRowWithMessage(field: 'name' | 'url', value: string, message: string): Promise<void> {
+    await expect((await this.domainRowWith(field, value)).getByText(message, { exact: true })).toBeVisible();
+  }
+
+  async expectNothingSaved(whileSaving: () => Promise<void>): Promise<void> {
+    const sent: (string | null)[] = [];
+    const onDomainPost = (request: Request): void => {
+      if (request.method() === 'POST' && request.url().includes(WIDGET_DOMAINS_PATH)) sent.push(request.postData());
+    };
+
+    try {
+      this.page.on('request', onDomainPost);
+      await whileSaving();
+    } finally {
+      this.page.off('request', onDomainPost);
+    }
+
+    expect(sent).toEqual([]);
+  }
+
+  private async numberOfDomains(): Promise<number> {
+    await expect(this.domainRows.first()).toBeVisible({ timeout: ACTION_TIMEOUT });
+    return this.domainRows.count();
+  }
+
+  private listedDomains(): Promise<DomainEntry[]> {
+    return this.domainRows.evaluateAll(
+      (rows, [nameField, urlField]) => {
+        const field = (row: Element, field: string) => row.querySelector<HTMLInputElement>(field)?.value ?? '';
+        return rows.map((row) => ({ name: field(row, nameField), url: field(row, urlField) }));
+      },
+      [DOMAIN_NAME_INPUT, DOMAIN_URL_INPUT],
     );
   }
 
-  async assertDomainNotListed(domainName: string): Promise<void> {
-    expect(await this.domainRowIndex(domainName), `The domains list still holds "${domainName}"`).toBe(-1);
+  private async domainRowWith(field: keyof DomainEntry, value: string): Promise<Locator> {
+    const listedDomains = await this.listedDomains();
+    const found = listedDomains.filter((domain) => domain[field] === value);
+    expect(found).toHaveLength(1);
+
+    return this.domainRows.nth(listedDomains.indexOf(found[0]));
   }
 
-  async assertDomainListedOnce(domainName: string): Promise<void> {
-    const listed = (await this.listedDomainNames()).filter((name) => name === domainName).length;
-
-    expect(listed, `The domains list holds "${domainName}" ${listed} times`).toBe(1);
+  private async fillDomainRow(row: Locator, { name, url }: DomainEntry): Promise<void> {
+    await row.locator(DOMAIN_NAME_INPUT).fill(name);
+    await row.locator(DOMAIN_URL_INPUT).fill(url);
   }
 
-  async hasDomain(domainName: string): Promise<boolean> {
-    return (await this.domainRowIndex(domainName)) > -1;
-  }
-
-  async updateDomainByName(currentName: string, nextName: string, nextUrl: string): Promise<void> {
-    const row = await this.domainRowIndex(currentName);
-
-    expect(row, `The domains list holds no "${currentName}" to edit`).toBeGreaterThan(-1);
-
-    await this.inputsDomainName.nth(row).fill(nextName);
-    await this.inputsDomainUrl.nth(row).fill(nextUrl);
-
-    await this.assertDomainListedOnce(nextName);
-    await this.assertDomainNotListed(currentName);
-    await expect(this.inputsDomainUrl.nth(row), `The edit left "${nextName}" with a different URL`).toHaveValue(
-      nextUrl,
-    );
-  }
-
-  async deleteDomainByName(domainName: string): Promise<void> {
-    const row = await this.domainRowIndex(domainName);
-
-    expect(row, `The domains list holds no "${domainName}" to delete`).toBeGreaterThan(-1);
-
-    const rowsBefore = await this.domainRowCount();
-
-    await this.buttonsDeleteDomain.nth(row).click();
-    await expect(this.inputsDomainName, 'The form kept the domain row that was removed').toHaveCount(rowsBefore - 1);
-    await this.assertDomainNotListed(domainName);
-  }
-
-  private async domainRowIndex(domainName: string): Promise<number> {
-    return (await this.listedDomainNames()).indexOf(domainName);
-  }
-
-  private async listedDomainNames(): Promise<string[]> {
-    await this.domainRowCount();
-
-    return this.inputsDomainName.evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value));
+  private async waitForReady(): Promise<void> {
+    await waitForMultiDomainsReady(this.page);
   }
 }

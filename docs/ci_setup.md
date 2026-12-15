@@ -1,83 +1,18 @@
-# CI Setup (Step by Step)
+# CI SETUP
 
-This guide describes how to set up CI workflows:
-- `.github/workflows/project-v2-acceptance-testing.yml` (label/manual)
-- `.github/workflows/scheduled-all-tests.yml` (weekday schedule)
+Two GitHub Actions workflows live in `.github/workflows/`. Both take Node.js from `.nvmrc`, install with `npm ci` from `package-lock.json`, and give the workflow token `read` access to the repository. Neither workflow uses GitHub secrets or variables.
 
-## 1. Make sure workflow source branch is correct
+## Pull Request Static Checks
 
-Issue-label triggers run from the repository default branch.
+`.github/workflows/pr-checks.yml` runs on every pull request. The job runs three checks (Prettier, ESLint and type): `npm run format:check`, `npm run lint:check`, and `npx tsc --noEmit`. New push to the same pull request cancels the check that is still running.
+The same three commands are the local check. Additionally, `npm run lint:fix` applies ESLint fixes and `npm run format:fix` rewrites formatting.
 
-- If your team uses `dev` as main branch, set `dev` as default branch in GitHub repository settings.
-- Confirm the workflow file exists on that branch.
+## Playwright Tests
 
-## 2. Create required labels
+`.github/workflows/playwright-tests.yml` runs the suite against a stand. It sets `CI=true`. In that mode the config uses 4 workers (`WIDGET` and `FLOW` use 1 worker), 2 retries, and forbids the use of `test.only`/`describe.only` in the code. The GitHub reporter writes annotations on the run, and the HTML report is kept for download rather than opened on the runner.
+The job stops after 30 minutes at the moment. `npx playwright install --with-deps` downloads Chromium, Firefox, and WebKit and installs the system libraries the GitHub runner needs to launch them. `npm ci` alone does not install them. `AUTH` logs in before the selected project. `WIDGET` also waits for `TESTS`, and `FLOW` waits for `WIDGET`.
 
-In GitHub repository labels, create:
+The job runs on a schedule every day at 22:00 UTC (00:00 in Tallinn in winter and 01:00 in summer), GitHub only fires it from the default branch. The same workflow can also be started by hand from _Actions → Playwright tests → Run workflow_, once the file is on the default branch (the form there is where you choose the stand and the project). A pull request starts this workflow only when it changes `playwright-tests.yml`, and then the run uses the file from that branch.
+A scheduled run and a pull-request run have no form values, so both use `stage` and `SMOKE-CHROMIUM`. Runs against the same stand share one queue, and a new run waits for the one already in progress.
 
-- `run-at-tests` (trigger label)
-- `tests-passed` (result label)
-- `tests-failed` (result label)
-
-## 3. Create PAT (classic)
-
-Create a Personal Access Token (classic) for project status updates.
-
-Recommended scopes:
-
-- `repo` (for private repositories; for public-only use, limit accordingly)
-- `project`
-
-`workflow` scope is not required for this automation.
-
-## 4. Add repository secret
-
-In GitHub repository settings:
-
-- `Settings -> Secrets and variables -> Actions -> Secrets`
-- Add secret `BYK_PAT` with the PAT value
-
-## 5. Add repository variables
-
-In GitHub repository settings:
-
-- `Settings -> Secrets and variables -> Actions -> Variables`
-
-Add:
-
-- `ORG`: project owner login (organization or user), for example `matKlju`
-- `PROJECT_NUMBER`: GitHub Project v2 number, for example `3`
-
-Optional (defaults are used if omitted):
-
-- `STATUS_FIELD_NAME` (default: `Status`)
-- `IN_PROGRESS_STATUS` (default: `Acceptance testing`)
-- `FAIL_STATUS` (default: `AT-rejected`)
-
-## 6. Ensure issues are linked to Project v2
-
-For failure status updates to work:
-
-- the issue must be linked to the configured Project v2
-- project must contain the status field and fail option value
-
-## 7. Triggering from an issue
-
-1. Open or create an issue.
-2. Add an optional `## AT_TESTS` block in issue body (see `docs/running_tests.md`).
-3. Add label `run-at-tests`.
-
-What happens:
-
-- At trigger:
-  - removes `run-at-tests`
-  - adds `testing...`
-  - sets status to `Acceptance testing` (or `IN_PROGRESS_STATUS`)
-- On success:
-  - removes `testing...`
-  - adds `tests-passed`
-  - keeps status as `Acceptance testing`
-- On failure:
-  - updates project status to `AT-rejected` (or `FAIL_STATUS`)
-  - removes `testing...`
-  - adds `tests-failed`
+Finished or failed run uploads two artifacts and keeps them for 14 days. A cancelled run uploads nothing. `playwright-report` is the HTML report: download it and open `index.html`. `test-results` holds the screenshots, video, and traces of the failed tests.
