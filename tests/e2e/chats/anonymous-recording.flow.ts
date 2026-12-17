@@ -2,17 +2,19 @@ import { test } from '@setup/test-setup';
 import { URLS } from '@utils/env';
 import { anonymizerCleanup, readCustomerWidgetName } from '@utils/helpers';
 import { AnonymizerDomainSnapshot, AnonymizerSettings } from '@utils/interfaces';
-import { createEmail } from '@utils/test-data';
+import { newEmail } from '@utils/test-data';
 
 let settingsBeforeRun: AnonymizerDomainSnapshot[] | undefined;
 
-test.afterEach(anonymizerCleanup(() => settingsBeforeRun));
+test.afterEach(async ({ anonymizerPage }) => {
+  await anonymizerCleanup(anonymizerPage, settingsBeforeRun);
+});
 
 test(
   '[e2e] [chats] Anonymous recording anonymizes customer messages in the chat log',
   { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/177/' } },
   async ({ page, anonymizerPage, historyPage, customerPage, widgetPage }) => {
-    const customerEmail = createEmail('mari.tamm.');
+    const customerEmail = newEmail('mari.tamm.');
     const customerMessage = `Write to me at ${customerEmail}`;
 
     await anonymizerPage.open();
@@ -21,7 +23,7 @@ test(
     await anonymizerPage.selectDomain(domain);
 
     await test.step("The domain's current settings are saved to be restored later", async () => {
-      settingsBeforeRun = await anonymizerPage.snapshotSettings([domain]);
+      settingsBeforeRun = await anonymizerPage.takeSnapshotOfSettings([domain]);
     });
 
     const settings: AnonymizerSettings = {
@@ -35,8 +37,7 @@ test(
 
     await test.step('The domain records its conversations anonymously, replacing e-mail addresses', async () => {
       await anonymizerPage.applySettings(settings);
-      await anonymizerPage.saveSettings();
-      await anonymizerPage.assertSaveWasConfirmed();
+      await anonymizerPage.verifySave();
     });
 
     const { greeting, chatId } =

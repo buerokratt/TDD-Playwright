@@ -1,22 +1,17 @@
 import { AdminFixtures, AnonymizerDomainSnapshot } from '@utils/interfaces';
 
-type AnonymizerSnapshotsResolver = () => AnonymizerDomainSnapshot[] | undefined;
+export async function anonymizerCleanup(
+  anonymizerPage: AdminFixtures['anonymizerPage'],
+  snapshots: AnonymizerDomainSnapshot[] | undefined,
+): Promise<void> {
+  if (!snapshots) return;
 
-export function anonymizerCleanup(resolveSnapshots: AnonymizerSnapshotsResolver) {
-  return async ({ anonymizerPage }: Pick<AdminFixtures, 'anonymizerPage'>): Promise<void> => {
-    const snapshots = resolveSnapshots();
+  await anonymizerPage.open();
+  for (const { domainName, settings } of snapshots) {
+    await anonymizerPage.selectDomain(domainName);
+    if (JSON.stringify(await anonymizerPage.readSettings()) === JSON.stringify(settings)) continue;
 
-    if (!snapshots) {
-      return;
-    }
-
-    await anonymizerPage.open();
-
-    for (const { domainName, settings } of snapshots) {
-      await anonymizerPage.selectDomain(domainName);
-      await anonymizerPage.applySettings(settings);
-      await anonymizerPage.saveSettings();
-      await anonymizerPage.assertSaveWasConfirmed();
-    }
-  };
+    await anonymizerPage.applySettings(settings);
+    await anonymizerPage.verifySave();
+  }
 }

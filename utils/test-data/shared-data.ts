@@ -1,3 +1,7 @@
+export function newEmail(prefix = 'test'): string {
+  return `${prefix}${uniqueSuffix()}@example.com`;
+}
+
 export function uniqueSuffix(): string {
   const stamp = new Date()
     .toISOString()
@@ -9,8 +13,4 @@ export function uniqueSuffix(): string {
     .slice(0, 6);
 
   return `${stamp}${random}`;
-}
-
-export function createEmail(prefix = 'autotest'): string {
-  return `${prefix}${uniqueSuffix()}@example.com`;
 }

@@ -1,6 +1,6 @@
 import { expect, Locator, Page, Response } from '@playwright/test';
 
-import { assertTooltipIsOffered, CopyToDomainModal, DomainTabs, Toasts } from '@page-objects/common';
+import { CopyToDomainModal, DomainTabs, Toasts, Tooltip } from '@page-objects/common';
 import { ACTION_TIMEOUT, CHAT_ANALYSIS_READ_PATH, CHAT_ANALYSIS_TRANSFER_PATH } from '@utils/constants';
 import { URLS } from '@utils/env';
 import { ChatAnalysisLabelSection, ChatAnalysisSettings, RouteReadyOptions } from '@utils/interfaces';
@@ -23,6 +23,7 @@ export class ChatAnalysisPage {
 
   private readonly dialogDelete: Locator;
   private readonly buttonConfirmDelete: Locator;
+  private readonly tooltip: Tooltip;
   private readonly toasts: Toasts;
 
   private loadedDomainId: string | undefined;
@@ -48,6 +49,7 @@ export class ChatAnalysisPage {
     this.dialogDelete = this.page.getByRole('dialog');
     this.buttonConfirmDelete = this.dialogDelete.getByRole('button', { name: 'Delete', exact: true });
 
+    this.tooltip = new Tooltip(this.page);
     this.toasts = new Toasts(this.page);
   }
 
@@ -69,11 +71,11 @@ export class ChatAnalysisPage {
   }
 
   async assertDomainTabsAreShown(): Promise<void> {
-    await this.domainTabs.assertAreShown();
+    await this.domainTabs.verifyDisplayed();
   }
 
   async domainNames(): Promise<string[]> {
-    return this.domainTabs.names();
+    return this.domainTabs.getNames();
   }
 
   async selectDomain(domain: string): Promise<void> {
@@ -145,18 +147,16 @@ export class ChatAnalysisPage {
   }
 
   async assertLabelSectionExplainsItself(title: string): Promise<void> {
-    await assertTooltipIsOffered(
-      this.page,
-      this.labelSection(title).locator('.label-section__input-wrapper .icon'),
-      `"${title}" section`,
-    );
+    await this.tooltip.verifyDisplayedFromIcon({
+      icon: this.labelSection(title).locator('.label-section__input-wrapper .icon'),
+    });
   }
 
   async addLabel(title: string, label: string): Promise<void> {
     const section = this.labelSection(title);
 
     await section.locator('.label-section__input').fill(label);
-    await this.toasts.markShown();
+    await this.toasts.markDisplayed();
     await section.locator('.label-section__add-button').click();
   }
 
@@ -164,7 +164,7 @@ export class ChatAnalysisPage {
     const input = this.labelSection(title).locator('.label-section__input');
 
     await input.fill(label);
-    await this.toasts.markShown();
+    await this.toasts.markDisplayed();
     await input.press('Enter');
   }
 
@@ -200,15 +200,12 @@ export class ChatAnalysisPage {
   }
 
   async saveSettings(): Promise<void> {
-    await this.toasts.markShown();
+    await this.toasts.markDisplayed();
     await this.buttonSave.click();
   }
 
   async assertSaveWasConfirmed(): Promise<void> {
-    await this.toasts.expectNewShown(
-      'Chat analysis settings saved successfully',
-      'Saving the chat analysis settings raised no notification',
-    );
+    await this.toasts.verifyNewDisplayed({ text: 'Chat analysis settings saved successfully' });
   }
 
   async readSettings(titles: string[]): Promise<ChatAnalysisSettings> {
@@ -222,7 +219,7 @@ export class ChatAnalysisPage {
   }
 
   async copySettingsTo(domainName: string): Promise<void> {
-    await this.toasts.markShown();
+    await this.toasts.markDisplayed();
     await this.copyToDomain.copyTo(domainName);
   }
 
@@ -234,10 +231,7 @@ export class ChatAnalysisPage {
   }
 
   async assertLabelTooLongWasReported(): Promise<void> {
-    await this.toasts.expectNewShown(
-      'Label cannot be longer than 50 characters',
-      'A label over the length limit was taken without a complaint',
-    );
+    await this.toasts.verifyNewDisplayed({ text: 'Label cannot be longer than 50 characters' });
   }
 
   async assertReorderingIsExplained(title: string): Promise<void> {

@@ -1,6 +1,6 @@
 import { UserData } from '@utils/interfaces';
 
-import { createEmail, uniqueSuffix } from './shared-data';
+import { newEmail, uniqueSuffix } from './shared-data';
 
 export function createUserData(prefix = 'autotestuser'): UserData {
   const name = `${prefix}${uniqueSuffix()}`;
@@ -10,7 +10,7 @@ export function createUserData(prefix = 'autotestuser'): UserData {
     personalCode: Date.now().toString().slice(-11),
     roles: ['Customer support'],
     displayName: name,
-    email: createEmail(prefix),
+    email: newEmail(prefix),
   };
 }
 
@@ -21,6 +21,6 @@ export function createUpdatedUserData(user: UserData): UserData {
     ...user,
     name,
     displayName: name,
-    email: createEmail(name),
+    email: newEmail(name),
   };
 }

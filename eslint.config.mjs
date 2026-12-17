@@ -70,7 +70,7 @@ export default [
   //     'playwright/prefer-comparison-matcher': 'warn',
   //     'playwright/prefer-ending-with-an-expect': [
   //       'warn',
-  //       { assertFunctionNames: ['onlySuccessfulRuuterCalls'], assertFunctionPatterns: ['^expect'] },
+  //       { assertFunctionNames: ['onlySuccessfulRuuterCalls'], assertFunctionPatterns: ['^verify'] },
   //     ],
   //     'playwright/prefer-equality-matcher': 'warn',
   //     'playwright/prefer-native-locators': 'warn',

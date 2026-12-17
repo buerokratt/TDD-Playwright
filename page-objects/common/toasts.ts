@@ -3,23 +3,18 @@ import { expect, Locator, Page } from '@playwright/test';
 import { ACTION_TIMEOUT } from '@utils/constants';
 
 export class Toasts {
-  private readonly page: Page;
-  private readonly items: Locator;
+  private readonly toasts: Locator;
 
   constructor(page: Page) {
-    this.page = page;
-    this.items = this.page.locator('ol.toast__list li');
+    this.toasts = page.locator('ol.toast__list li');
   }
 
-  async markShown(): Promise<void> {
-    await this.items.evaluateAll((toasts) => toasts.forEach((toast) => toast.setAttribute('data-seen', '')));
+  async verifyNewDisplayed({ text }: { text: string }): Promise<void> {
+    const toastNew = this.toasts.and(this.toasts.page().locator(':not([data-seen])')).filter({ hasText: text }).first();
+    await expect(toastNew).toBeVisible({ timeout: ACTION_TIMEOUT });
   }
 
-  async expectNewShown(text: string, message: string): Promise<void> {
-    await expect(this.newToast(text), message).toBeVisible({ timeout: ACTION_TIMEOUT });
-  }
-
-  private newToast(text: string): Locator {
-    return this.items.and(this.page.locator(':not([data-seen])')).filter({ hasText: text }).first();
+  async markDisplayed(): Promise<void> {
+    await this.toasts.evaluateAll((toasts) => toasts.forEach((toast) => toast.setAttribute('data-seen', '')));
   }
 }

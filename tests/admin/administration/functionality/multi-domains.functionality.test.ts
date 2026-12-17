@@ -32,18 +32,18 @@ test.describe('MULTI-DOMAINS', { tag: ['@ADMINISTRATION', '@FUNCTIONAL'] }, () =
       const added2 = newDomain('added2');
 
       await test.step('two domains are added: one plain, one wrapped in spaces, the url already ending in a slash', async () => {
-        await multiDomainsPage.addNewDomain(added1);
-        await multiDomainsPage.addNewDomain({ name: ` ${added2.name} `, url: ` ${added2.url}/ ` });
+        await multiDomainsPage.addDomain(added1);
+        await multiDomainsPage.addDomain({ name: ` ${added2.name} `, url: ` ${added2.url}/ ` });
       });
 
       await test.step('the added domains are successfully saved', async () => {
-        await multiDomainsPage.expectSaveSucceeded();
+        await multiDomainsPage.verifySave();
       });
 
       await test.step('the list shows the added domains', async () => {
         await multiDomainsPage.open();
-        await multiDomainsPage.expectDomainListed({ name: added1.name, url: `${added1.url}/` });
-        await multiDomainsPage.expectDomainListed({ name: added2.name, url: `${added2.url}/` });
+        await multiDomainsPage.verifyDomainListed({ name: added1.name, url: `${added1.url}/` });
+        await multiDomainsPage.verifyDomainListed({ name: added2.name, url: `${added2.url}/` });
       });
     },
   );
@@ -56,23 +56,23 @@ test.describe('MULTI-DOMAINS', { tag: ['@ADMINISTRATION', '@FUNCTIONAL'] }, () =
       const next = updatedDomain(current);
 
       await test.step('one domain is added and successfully saved', async () => {
-        await multiDomainsPage.addNewDomain(current);
-        await multiDomainsPage.expectSaveSucceeded();
+        await multiDomainsPage.addDomain(current);
+        await multiDomainsPage.verifySave();
       });
 
       await test.step('the domain is updated with new name and url', async () => {
         await multiDomainsPage.open();
-        await multiDomainsPage.updateExistingDomain(current, next);
+        await multiDomainsPage.updateDomain(current, next);
       });
 
       await test.step('the updated domain is successfully saved', async () => {
-        await multiDomainsPage.expectSaveSucceeded();
+        await multiDomainsPage.verifySave();
       });
 
       await test.step('the list shows the updated domain', async () => {
         await multiDomainsPage.open();
-        await multiDomainsPage.expectDomainListed({ name: next.name, url: `${next.url}/` });
-        await multiDomainsPage.expectDomainNotListed(current);
+        await multiDomainsPage.verifyDomainListed({ name: next.name, url: `${next.url}/` });
+        await multiDomainsPage.verifyDomainNotListed(current);
       });
     },
   );
@@ -84,22 +84,22 @@ test.describe('MULTI-DOMAINS', { tag: ['@ADMINISTRATION', '@FUNCTIONAL'] }, () =
       const deleted = newDomain('deleted');
 
       await test.step('one domain is added and successfully saved', async () => {
-        await multiDomainsPage.addNewDomain(deleted);
-        await multiDomainsPage.expectSaveSucceeded();
+        await multiDomainsPage.addDomain(deleted);
+        await multiDomainsPage.verifySave();
       });
 
       await test.step('the domain is deleted', async () => {
         await multiDomainsPage.open();
-        await multiDomainsPage.deleteExistingDomain(deleted);
+        await multiDomainsPage.deleteDomain(deleted);
       });
 
       await test.step('the list without that domain is successfully saved', async () => {
-        await multiDomainsPage.expectSaveSucceeded();
+        await multiDomainsPage.verifySave();
       });
 
       await test.step('the list does not show the deleted domain', async () => {
         await multiDomainsPage.open();
-        await multiDomainsPage.expectDomainNotListed(deleted);
+        await multiDomainsPage.verifyDomainNotListed(deleted);
       });
     },
   );
@@ -109,12 +109,12 @@ test.describe('MULTI-DOMAINS', { tag: ['@ADMINISTRATION', '@FUNCTIONAL'] }, () =
     { annotation: { type: 'NO KIWI TEST CASE', description: 'Extension of the domain list save coverage.' } },
     async ({ multiDomainsPage }) => {
       await test.step('the unchanged list is successfully saved', async () => {
-        await multiDomainsPage.expectSaveSucceeded();
+        await multiDomainsPage.verifySave();
       });
 
       await test.step('the list shows the initial domains', async () => {
         await multiDomainsPage.open();
-        await multiDomainsPage.expectDomainsListed(initialDomains);
+        await multiDomainsPage.verifyDomainsListed(initialDomains);
       });
     },
   );
@@ -124,11 +124,11 @@ test.describe('MULTI-DOMAINS', { tag: ['@ADMINISTRATION', '@FUNCTIONAL'] }, () =
     { annotation: { type: 'NO KIWI TEST CASE', description: 'Extension of the domain deletion coverage.' } },
     async ({ multiDomainsPage }) => {
       await test.step('the domains are deleted until one remains', async () => {
-        await multiDomainsPage.deleteDomainsUntilOneRemains();
+        await multiDomainsPage.deleteDomainsButOne();
       });
 
       await test.step('the remaining domain cannot be deleted', async () => {
-        await multiDomainsPage.expectDeleteIsDisabled();
+        await multiDomainsPage.verifyDeleteIsDisabled();
       });
     },
   );
@@ -137,16 +137,16 @@ test.describe('MULTI-DOMAINS', { tag: ['@ADMINISTRATION', '@FUNCTIONAL'] }, () =
     'the empty domain fields are refused',
     { annotation: { type: 'KIWI TEST CASE', description: 'https://monitooring.test.buerokratt.ee/case/210' } },
     async ({ multiDomainsPage }) => {
-      const present = newDomain('present');
-      const emptyDomainEntries = [
+      const valid = newDomain('valid');
+      const blankFieldSamples = [
         {
           label: 'both fields empty',
           name: '',
           url: '',
           messages: [REQUIRED_DOMAIN_NAME_MESSAGE, REQUIRED_DOMAIN_URL_MESSAGE],
         },
-        { label: 'only the name field empty', name: '', url: present.url, messages: [REQUIRED_DOMAIN_NAME_MESSAGE] },
-        { label: 'only the url field empty', name: present.name, url: '', messages: [REQUIRED_DOMAIN_URL_MESSAGE] },
+        { label: 'only the name field empty', name: '', url: valid.url, messages: [REQUIRED_DOMAIN_NAME_MESSAGE] },
+        { label: 'only the url field empty', name: valid.name, url: '', messages: [REQUIRED_DOMAIN_URL_MESSAGE] },
         {
           label: 'both fields only spaces',
           name: '  ',
@@ -155,15 +155,15 @@ test.describe('MULTI-DOMAINS', { tag: ['@ADMINISTRATION', '@FUNCTIONAL'] }, () =
         },
       ];
 
-      for (const { label, name, url, messages } of emptyDomainEntries) {
+      for (const { label, name, url, messages } of blankFieldSamples) {
         await test.step(`${label}: the row is marked required and nothing is saved`, async () => {
           await multiDomainsPage.open();
-          await multiDomainsPage.addNewDomain({ name, url });
+          await multiDomainsPage.addDomain({ name, url });
 
-          await multiDomainsPage.expectNothingSaved(async () => {
-            await multiDomainsPage.markShownToastsAndSave();
+          await multiDomainsPage.verifyNothingSaved(async () => {
+            await multiDomainsPage.markDisplayedToastsAndSave();
             for (const message of messages) {
-              await multiDomainsPage.expectLastRowWithMessage(message);
+              await multiDomainsPage.verifyLastRowWithMessage(message);
             }
           });
         });
@@ -171,7 +171,7 @@ test.describe('MULTI-DOMAINS', { tag: ['@ADMINISTRATION', '@FUNCTIONAL'] }, () =
 
       await test.step('the list shows the initial domains', async () => {
         await multiDomainsPage.open();
-        await multiDomainsPage.expectDomainsListed(initialDomains);
+        await multiDomainsPage.verifyDomainsListed(initialDomains);
       });
     },
   );
@@ -180,30 +180,30 @@ test.describe('MULTI-DOMAINS', { tag: ['@ADMINISTRATION', '@FUNCTIONAL'] }, () =
     'the duplicate domain name is refused',
     { annotation: { type: 'KIWI TEST CASE', description: 'https://monitooring.test.buerokratt.ee/case/210' } },
     async ({ multiDomainsPage }) => {
-      const older = initialDomains[0];
+      const initial = initialDomains[0];
       const typedNames = [
-        { label: 'the same name', name: older.name },
-        { label: 'the same name in capitals, wrapped in spaces', name: ` ${older.name.toUpperCase()} ` },
+        { label: 'the same name', name: initial.name },
+        { label: 'the same name in capitals, wrapped in spaces', name: ` ${initial.name.toUpperCase()} ` },
       ];
 
       for (const { label, name } of typedNames) {
         await test.step(`${label}: the clashing rows are marked and nothing is saved`, async () => {
-          const newer = newDomain('newer');
+          const pending = newDomain('pending');
 
           await multiDomainsPage.open();
-          await multiDomainsPage.addNewDomain({ name, url: newer.url });
+          await multiDomainsPage.addDomain({ name, url: pending.url });
 
-          await multiDomainsPage.expectNothingSaved(async () => {
-            await multiDomainsPage.markShownToastsAndSave();
-            await multiDomainsPage.expectRowWithMessage('url', newer.url, DUPLICATE_DOMAIN_NAME_MESSAGE);
-            await multiDomainsPage.expectRowWithMessage('url', older.url, DUPLICATE_DOMAIN_NAME_MESSAGE);
+          await multiDomainsPage.verifyNothingSaved(async () => {
+            await multiDomainsPage.markDisplayedToastsAndSave();
+            await multiDomainsPage.verifyRowWithMessage('url', pending.url, DUPLICATE_DOMAIN_NAME_MESSAGE);
+            await multiDomainsPage.verifyRowWithMessage('url', initial.url, DUPLICATE_DOMAIN_NAME_MESSAGE);
           });
         });
       }
 
       await test.step('the list shows the initial domains', async () => {
         await multiDomainsPage.open();
-        await multiDomainsPage.expectDomainsListed(initialDomains);
+        await multiDomainsPage.verifyDomainsListed(initialDomains);
       });
     },
   );
@@ -212,31 +212,31 @@ test.describe('MULTI-DOMAINS', { tag: ['@ADMINISTRATION', '@FUNCTIONAL'] }, () =
     'the duplicate url is refused',
     { annotation: { type: 'KIWI TEST CASE', description: 'https://monitooring.test.buerokratt.ee/case/210' } },
     async ({ multiDomainsPage }) => {
-      const older = initialDomains[0];
+      const initial = initialDomains[0];
       const typedUrls = [
-        { label: 'the same url', url: older.url },
-        { label: 'the same url in capitals, wrapped in spaces', url: ` ${older.url.toUpperCase()} ` },
-        { label: 'the same url without the trailing slash', url: older.url.replace(/\/$/, '') },
+        { label: 'the same url', url: initial.url },
+        { label: 'the same url in capitals, wrapped in spaces', url: ` ${initial.url.toUpperCase()} ` },
+        { label: 'the same url without the trailing slash', url: initial.url.replace(/\/$/, '') },
       ];
 
       for (const { label, url } of typedUrls) {
         await test.step(`${label}: the clashing rows are marked and nothing is saved`, async () => {
-          const newer = newDomain('newer');
+          const pending = newDomain('pending');
 
           await multiDomainsPage.open();
-          await multiDomainsPage.addNewDomain({ name: newer.name, url });
+          await multiDomainsPage.addDomain({ name: pending.name, url });
 
-          await multiDomainsPage.expectNothingSaved(async () => {
-            await multiDomainsPage.markShownToastsAndSave();
-            await multiDomainsPage.expectRowWithMessage('name', newer.name, DUPLICATE_DOMAIN_URL_MESSAGE);
-            await multiDomainsPage.expectRowWithMessage('name', older.name, DUPLICATE_DOMAIN_URL_MESSAGE);
+          await multiDomainsPage.verifyNothingSaved(async () => {
+            await multiDomainsPage.markDisplayedToastsAndSave();
+            await multiDomainsPage.verifyRowWithMessage('name', pending.name, DUPLICATE_DOMAIN_URL_MESSAGE);
+            await multiDomainsPage.verifyRowWithMessage('name', initial.name, DUPLICATE_DOMAIN_URL_MESSAGE);
           });
         });
       }
 
       await test.step('the list shows the initial domains', async () => {
         await multiDomainsPage.open();
-        await multiDomainsPage.expectDomainsListed(initialDomains);
+        await multiDomainsPage.verifyDomainsListed(initialDomains);
       });
     },
   );

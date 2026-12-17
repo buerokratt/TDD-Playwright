@@ -1,522 +1,433 @@
 import { expect, test } from '@setup/test-setup';
-import { ANONYMIZER_APPROACHES, AnonymizerApproach } from '@utils/constants';
+import { ANONYMIZER_APPROACHES, ANONYMIZER_WORD_LISTS, AnonymizerApproach } from '@utils/constants';
 import { anonymizerCleanup } from '@utils/helpers';
 import { AnonymizerDomainSnapshot, AnonymizerSettings } from '@utils/interfaces';
-import { createAnonymizerWord, createEmail, nextAnonymizerApproach, toggledAnonymizerEntities } from '@utils/test-data';
+import { followingApproach, newEmail, newWord, toggledEntities } from '@utils/test-data';
 
-test.describe('[administration] [functional] Words are added to and removed from the anonymizer word lists', () => {
-  test(
-    'A new word is listed in each list, its upper-case variant as a separate word',
-    { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/211/' } },
-    async ({ anonymizerPage }) => {
-      const allowedWord = createAnonymizerWord('allow');
-      const deniedWord = createAnonymizerWord('deny');
+let initialSettings: AnonymizerDomainSnapshot[];
 
-      await anonymizerPage.open();
+test.beforeEach(async ({ anonymizerPage }) => {
+  await anonymizerPage.open();
 
-      const settingsBefore = await anonymizerPage.readSettings();
-
-      await test.step('Each list lists the word entered into it', async () => {
-        await anonymizerPage.enterWord('allowlist', allowedWord);
-        await anonymizerPage.enterWord('denylist', deniedWord);
-        await anonymizerPage.assertWordsListed('allowlist', [...settingsBefore.allowlist, allowedWord]);
-        await anonymizerPage.assertWordsListed('denylist', [...settingsBefore.denylist, deniedWord]);
-      });
-
-      await test.step('The upper-case variant of a listed word is added as a separate word', async () => {
-        await anonymizerPage.enterWord('allowlist', allowedWord.toUpperCase());
-        await anonymizerPage.enterWord('denylist', deniedWord.toUpperCase());
-        await anonymizerPage.assertWordsListed('allowlist', [
-          ...settingsBefore.allowlist,
-          allowedWord,
-          allowedWord.toUpperCase(),
-        ]);
-        await anonymizerPage.assertWordsListed('denylist', [
-          ...settingsBefore.denylist,
-          deniedWord,
-          deniedWord.toUpperCase(),
-        ]);
-      });
-    },
-  );
-
-  test(
-    'Empty, whitespace and already listed words are not added',
-    { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/212/' } },
-    async ({ anonymizerPage }) => {
-      const allowedWord = createAnonymizerWord('allow');
-      const deniedWord = createAnonymizerWord('deny');
-
-      await anonymizerPage.open();
-
-      const settingsBefore = await anonymizerPage.readSettings();
-
-      await test.step('Enter on an empty value adds no word', async () => {
-        await anonymizerPage.enterWord('allowlist', '');
-        await anonymizerPage.enterWord('denylist', '');
-        await anonymizerPage.assertWordsListed('allowlist', settingsBefore.allowlist);
-        await anonymizerPage.assertWordsListed('denylist', settingsBefore.denylist);
-      });
-
-      await test.step('Enter on whitespace adds no word', async () => {
-        await anonymizerPage.enterWord('allowlist', '   ');
-        await anonymizerPage.enterWord('denylist', '   ');
-        await anonymizerPage.assertWordsListed('allowlist', settingsBefore.allowlist);
-        await anonymizerPage.assertWordsListed('denylist', settingsBefore.denylist);
-      });
-
-      await test.step('A word entered again is not listed twice', async () => {
-        await anonymizerPage.enterWord('allowlist', allowedWord);
-        await anonymizerPage.enterWord('allowlist', allowedWord);
-        await anonymizerPage.enterWord('denylist', deniedWord);
-        await anonymizerPage.enterWord('denylist', deniedWord);
-        await anonymizerPage.assertWordsListed('allowlist', [...settingsBefore.allowlist, allowedWord]);
-        await anonymizerPage.assertWordsListed('denylist', [...settingsBefore.denylist, deniedWord]);
-      });
-    },
-  );
-
-  test(
-    'A removed word is gone from its list',
-    { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/213/' } },
-    async ({ anonymizerPage }) => {
-      const allowedWord = createAnonymizerWord('allow');
-      const deniedWord = createAnonymizerWord('deny');
-
-      await anonymizerPage.open();
-
-      const settingsBefore = await anonymizerPage.readSettings();
-
-      await test.step('Each list holds a word from the current run to remove', async () => {
-        await anonymizerPage.enterWord('allowlist', allowedWord);
-        await anonymizerPage.enterWord('denylist', deniedWord);
-        await anonymizerPage.assertWordsListed('allowlist', [...settingsBefore.allowlist, allowedWord]);
-        await anonymizerPage.assertWordsListed('denylist', [...settingsBefore.denylist, deniedWord]);
-      });
-
-      await test.step('Removing the word takes it out of its list', async () => {
-        await anonymizerPage.removeWord('allowlist', allowedWord);
-        await anonymizerPage.removeWord('denylist', deniedWord);
-        await anonymizerPage.assertWordsListed('allowlist', settingsBefore.allowlist);
-        await anonymizerPage.assertWordsListed('denylist', settingsBefore.denylist);
-      });
-    },
-  );
+  initialSettings = await anonymizerPage.takeSnapshotOfSettings();
+  const domainName = initialSettings[0].domainName;
+  await anonymizerPage.selectDomain(domainName);
 });
 
-test.describe(
-  '[administration] [functional] Anonymizer settings are saved for the selected domain',
-  { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/172/' } },
-  () => {
-    let settingsBeforeRun: AnonymizerDomainSnapshot[] | undefined;
+test.afterEach(async ({ anonymizerPage }) => {
+  await anonymizerCleanup(anonymizerPage, initialSettings);
+});
 
-    test.beforeEach(() => {
-      settingsBeforeRun = undefined;
-    });
+test.describe('ANONYMIZER', { tag: ['@ADMINISTRATION', '@FUNCTIONAL'] }, () => {
+  test(
+    'the added word is listed, and the upper-case form is listed too',
+    { annotation: { type: 'KIWI TEST CASE', description: 'https://monitooring.test.buerokratt.ee/case/211' } },
+    async ({ anonymizerPage }) => {
+      const settings = initialSettings[0].settings;
 
-    test.afterEach(anonymizerCleanup(() => settingsBeforeRun));
+      const [list1, list2] = ANONYMIZER_WORD_LISTS;
+      const word1 = newWord('1');
+      const word2 = newWord('2');
 
-    test('Approach, entities, both word lists and both toggles come back from a reload as they were saved', async ({
-      anonymizerPage,
-    }) => {
-      await anonymizerPage.open();
-
-      const domain = await test.step('The settings are opened on the first domain offered', () =>
-        anonymizerPage.selectFirstDomain());
-
-      const settingsBefore = await anonymizerPage.readSettings();
-
-      await test.step("The domain's current settings are saved to be restored later", async () => {
-        settingsBeforeRun = [{ domainName: domain, settings: settingsBefore }];
+      await test.step('the added word is listed', async () => {
+        await anonymizerPage.addWord(list1, word1);
+        await anonymizerPage.addWord(list2, word2);
+        await anonymizerPage.verifyWordsListed(list1, [...settings[list1], word1]);
+        await anonymizerPage.verifyWordsListed(list2, [...settings[list2], word2]);
       });
 
-      const settings: AnonymizerSettings = {
-        approach: nextAnonymizerApproach(settingsBefore.approach),
-        entities: toggledAnonymizerEntities(settingsBefore.entities),
-        allowlist: [createAnonymizerWord('allow')],
-        denylist: [createAnonymizerWord('deny')],
-        anonymizationBeforeLlm: !settingsBefore.anonymizationBeforeLlm,
-        recordAnonymously: !settingsBefore.recordAnonymously,
-      };
-
-      await test.step('Saving the changed settings is confirmed on the page', async () => {
-        await anonymizerPage.applySettings(settings);
-        await anonymizerPage.saveSettings();
-        await anonymizerPage.assertSaveWasConfirmed();
+      await test.step('the upper-case form of the added word is listed', async () => {
+        await anonymizerPage.addWord(list1, word1.toUpperCase());
+        await anonymizerPage.addWord(list2, word2.toUpperCase());
+        await anonymizerPage.verifyWordsListed(list1, [...settings[list1], word1, word1.toUpperCase()]);
+        await anonymizerPage.verifyWordsListed(list2, [...settings[list2], word2, word2.toUpperCase()]);
       });
-
-      await test.step('The page reopens holding the settings that were saved', async () => {
-        await anonymizerPage.open();
-        await anonymizerPage.assertSettingsStored(settings);
-      });
-    });
-
-    test('Saving without a change keeps the stored settings', async ({ anonymizerPage }) => {
-      await anonymizerPage.open();
-
-      const domain = await test.step('The settings are opened on the first domain offered', () =>
-        anonymizerPage.selectFirstDomain());
-
-      const settingsBefore = await anonymizerPage.readSettings();
-
-      await test.step("The domain's current settings are saved to be restored later", async () => {
-        settingsBeforeRun = [{ domainName: domain, settings: settingsBefore }];
-      });
-
-      await test.step('Saving the untouched page reports the change went through', async () => {
-        await anonymizerPage.saveSettings();
-        await anonymizerPage.assertSaveWasConfirmed();
-      });
-
-      await test.step('The settings come back unchanged after a reload', async () => {
-        await anonymizerPage.open();
-        await anonymizerPage.assertSettingsStored(settingsBefore);
-      });
-    });
-
-    test('Each domain tab shows the settings saved for that domain', async ({ anonymizerPage }) => {
-      await anonymizerPage.open();
-
-      const domains = await anonymizerPage.domainNames();
-      expect(domains.length, 'Switching tabs is only possible where a second domain exists').toBeGreaterThan(1);
-
-      const [first, second] = domains;
-
-      const [firstBefore, secondBefore] = await anonymizerPage.snapshotSettings([first, second]);
-
-      await test.step("The domains' current settings are saved to be restored later", async () => {
-        settingsBeforeRun = [firstBefore, secondBefore];
-      });
-
-      const firstSettings: AnonymizerSettings = {
-        ...firstBefore.settings,
-        allowlist: [createAnonymizerWord('first')],
-      };
-      const secondSettings: AnonymizerSettings = {
-        ...secondBefore.settings,
-        allowlist: [createAnonymizerWord('second')],
-      };
-
-      await test.step(`"${first}" is saved with its own allowlist`, async () => {
-        await anonymizerPage.selectDomain(first);
-        await anonymizerPage.applySettings(firstSettings);
-        await anonymizerPage.saveSettings();
-        await anonymizerPage.assertSaveWasConfirmed();
-      });
-
-      await test.step(`"${second}" is saved with its own allowlist`, async () => {
-        await anonymizerPage.selectDomain(second);
-        await anonymizerPage.applySettings(secondSettings);
-        await anonymizerPage.saveSettings();
-        await anonymizerPage.assertSaveWasConfirmed();
-      });
-
-      await test.step(`Switching to "${first}" shows the settings saved for it`, async () => {
-        await anonymizerPage.selectDomain(first);
-        await anonymizerPage.assertSettingsStored(firstSettings);
-      });
-
-      await test.step(`Switching to "${second}" shows the settings saved for it`, async () => {
-        await anonymizerPage.selectDomain(second);
-        await anonymizerPage.assertSettingsStored(secondSettings);
-      });
-    });
-  },
-);
-
-test.describe('[administration] [functional] A word typed without Enter is not added to the anonymizer word lists', () => {
-  let settingsBeforeRun: AnonymizerDomainSnapshot[] | undefined;
-
-  test.beforeEach(() => {
-    settingsBeforeRun = undefined;
-  });
-
-  test.afterEach(anonymizerCleanup(() => settingsBeforeRun));
+    },
+  );
 
   test(
-    'A word typed without Enter in either list is neither listed nor saved and stays in the input',
+    'the empty word and the word of spaces are not listed, and the same word is not listed again',
+    { annotation: { type: 'KIWI TEST CASE', description: 'https://monitooring.test.buerokratt.ee/case/212' } },
+    async ({ anonymizerPage }) => {
+      const settings = initialSettings[0].settings;
+
+      const [list1, list2] = ANONYMIZER_WORD_LISTS;
+      const word1 = newWord('1');
+      const word2 = newWord('2');
+
+      await test.step('the empty word is not listed', async () => {
+        await anonymizerPage.addWord(list1, '');
+        await anonymizerPage.addWord(list2, '');
+        await anonymizerPage.verifyWordsListed(list1, settings[list1]);
+        await anonymizerPage.verifyWordsListed(list2, settings[list2]);
+      });
+
+      await test.step('the word of spaces is not listed', async () => {
+        await anonymizerPage.addWord(list1, '  ');
+        await anonymizerPage.addWord(list2, '  ');
+        await anonymizerPage.verifyWordsListed(list1, settings[list1]);
+        await anonymizerPage.verifyWordsListed(list2, settings[list2]);
+      });
+
+      await test.step('the same word is not listed', async () => {
+        await anonymizerPage.addWord(list1, word1);
+        await anonymizerPage.addWord(list1, word1);
+        await anonymizerPage.addWord(list2, word2);
+        await anonymizerPage.addWord(list2, word2);
+        await anonymizerPage.verifyWordsListed(list1, [...settings[list1], word1]);
+        await anonymizerPage.verifyWordsListed(list2, [...settings[list2], word2]);
+      });
+    },
+  );
+
+  test(
+    'the added word is listed, and the deleted word is not listed',
+    { annotation: { type: 'KIWI TEST CASE', description: 'https://monitooring.test.buerokratt.ee/case/213' } },
+    async ({ anonymizerPage }) => {
+      const settings = initialSettings[0].settings;
+
+      const [list1, list2] = ANONYMIZER_WORD_LISTS;
+      const word1 = newWord('1');
+      const word2 = newWord('2');
+
+      await test.step('the added word is listed', async () => {
+        await anonymizerPage.addWord(list1, word1);
+        await anonymizerPage.addWord(list2, word2);
+        await anonymizerPage.verifyWordsListed(list1, [...settings[list1], word1]);
+        await anonymizerPage.verifyWordsListed(list2, [...settings[list2], word2]);
+      });
+
+      await test.step('the deleted word is not listed', async () => {
+        await anonymizerPage.deleteWord(list1, word1);
+        await anonymizerPage.deleteWord(list2, word2);
+        await anonymizerPage.verifyWordsListed(list1, settings[list1]);
+        await anonymizerPage.verifyWordsListed(list2, settings[list2]);
+      });
+    },
+  );
+
+  test(
+    'the edited settings are stored with new approach, entities, words, and toggles',
+    { annotation: { type: 'KIWI TEST CASE', description: 'https://monitooring.test.buerokratt.ee/case/172' } },
+    async ({ anonymizerPage }) => {
+      const settings = initialSettings[0].settings;
+      const updatedSettings: AnonymizerSettings = {
+        approach: followingApproach(settings.approach),
+        entities: toggledEntities(settings.entities),
+        [ANONYMIZER_WORD_LISTS[0]]: [newWord('1')],
+        [ANONYMIZER_WORD_LISTS[1]]: [newWord('2')],
+        anonymizationBeforeLlm: !settings.anonymizationBeforeLlm,
+        recordAnonymously: !settings.recordAnonymously,
+      };
+
+      await test.step('the settings are updated with new approach, entities, words, and toggles', async () => {
+        await anonymizerPage.applySettings(updatedSettings);
+      });
+
+      await test.step('the updated settings are successfully saved', async () => {
+        await anonymizerPage.verifySave();
+      });
+
+      await test.step('the page shows the updated settings', async () => {
+        await anonymizerPage.open();
+        await anonymizerPage.selectDomain(initialSettings[0].domainName);
+        await anonymizerPage.verifySettingsStored(updatedSettings);
+      });
+    },
+  );
+
+  test(
+    'the settings saved without a change are stored unchanged',
+    { annotation: { type: 'KIWI TEST CASE', description: 'https://monitooring.test.buerokratt.ee/case/172' } },
+    async ({ anonymizerPage }) => {
+      const settings = initialSettings[0].settings;
+
+      await test.step('the unchanged settings are successfully saved', async () => {
+        await anonymizerPage.verifySave();
+      });
+
+      await test.step('the page shows the initial settings', async () => {
+        await anonymizerPage.open();
+        await anonymizerPage.selectDomain(initialSettings[0].domainName);
+        await anonymizerPage.verifySettingsStored(settings);
+      });
+    },
+  );
+
+  test(
+    'the settings saved for domain one are stored on domain one, and the settings saved for domain two are stored on domain two',
+    { annotation: { type: 'KIWI TEST CASE', description: 'https://monitooring.test.buerokratt.ee/case/172' } },
+    async ({ anonymizerPage }) => {
+      expect(initialSettings.length, 'second domain is required to test this').toBeGreaterThan(1);
+
+      const [domain1, domain2] = initialSettings;
+      const settings1: AnonymizerSettings = { ...domain1.settings, allowlist: [newWord('1')] };
+      const settings2: AnonymizerSettings = { ...domain2.settings, allowlist: [newWord('2')] };
+
+      await test.step('the settings for domain one are updated with a new word', async () => {
+        await anonymizerPage.selectDomain(domain1.domainName);
+        await anonymizerPage.applySettings(settings1);
+      });
+
+      await test.step('the updated settings for domain one are successfully saved', async () => {
+        await anonymizerPage.verifySave();
+      });
+
+      await test.step('the settings for domain two are updated with a new word', async () => {
+        await anonymizerPage.selectDomain(domain2.domainName);
+        await anonymizerPage.applySettings(settings2);
+      });
+
+      await test.step('the updated settings for domain two are successfully saved', async () => {
+        await anonymizerPage.verifySave();
+      });
+
+      await test.step('the page shows the settings saved for domain one', async () => {
+        await anonymizerPage.selectDomain(domain1.domainName);
+        await anonymizerPage.verifySettingsStored(settings1);
+      });
+
+      await test.step('the page shows the settings saved for domain two', async () => {
+        await anonymizerPage.selectDomain(domain2.domainName);
+        await anonymizerPage.verifySettingsStored(settings2);
+      });
+    },
+  );
+
+  test(
+    'the word typed without "Enter" stays in the input, is not listed, and is not stored',
     { annotation: { type: 'NO KIWI TEST CASE', description: 'Extension of the anonymizer word list add coverage.' } },
     async ({ anonymizerPage }) => {
-      const allowedWord = createAnonymizerWord('allow');
-      const deniedWord = createAnonymizerWord('deny');
+      const settings = initialSettings[0].settings;
 
-      await anonymizerPage.open();
-      const domain = await anonymizerPage.selectFirstDomain();
+      const [list1, list2] = ANONYMIZER_WORD_LISTS;
+      const word1 = newWord('1');
+      const word2 = newWord('2');
 
-      const settingsBefore = await anonymizerPage.readSettings();
-
-      await test.step("The domain's current settings are saved to be restored later", async () => {
-        settingsBeforeRun = [{ domainName: domain, settings: settingsBefore }];
+      await test.step('the word is typed without "Enter"', async () => {
+        await anonymizerPage.addWord(list1, word1, 'Tab');
+        await anonymizerPage.addWord(list2, word2, 'Tab');
       });
 
-      await anonymizerPage.typeWordWithoutEnter('allowlist', allowedWord);
-      await anonymizerPage.typeWordWithoutEnter('denylist', deniedWord);
-
-      await test.step('Neither typed word is listed', async () => {
-        await anonymizerPage.assertWordsListed('allowlist', settingsBefore.allowlist);
-        await anonymizerPage.assertWordsListed('denylist', settingsBefore.denylist);
+      await test.step('the typed word stays in the input', async () => {
+        await anonymizerPage.verifyWordListInputHolds(list1, word1);
+        await anonymizerPage.verifyWordListInputHolds(list2, word2);
       });
 
-      await test.step('Each typed word is left in its input', async () => {
-        await anonymizerPage.assertWordInputHolds('allowlist', allowedWord);
-        await anonymizerPage.assertWordInputHolds('denylist', deniedWord);
+      await test.step('the typed word is not listed', async () => {
+        await anonymizerPage.verifyWordsListed(list1, settings[list1]);
+        await anonymizerPage.verifyWordsListed(list2, settings[list2]);
       });
 
-      await test.step('Saving reports the change went through', async () => {
-        await anonymizerPage.saveSettings();
-        await anonymizerPage.assertSaveWasConfirmed();
+      await test.step('the unchanged settings are successfully saved', async () => {
+        await anonymizerPage.verifySave();
       });
 
-      await test.step('The settings come back without the typed words after a reload', async () => {
+      await test.step('the page shows the initial settings', async () => {
         await anonymizerPage.open();
-        await anonymizerPage.assertSettingsStored(settingsBefore);
+        await anonymizerPage.selectDomain(initialSettings[0].domainName);
+        await anonymizerPage.verifySettingsStored(settings);
       });
     },
   );
-});
-
-test.describe('[administration] [functional] The anonymizer testing card anonymizes text by the settings of the domain', () => {
-  let settingsBeforeRun: AnonymizerDomainSnapshot[] | undefined;
-
-  test.beforeEach(() => {
-    settingsBeforeRun = undefined;
-  });
-
-  test.afterEach(anonymizerCleanup(() => settingsBeforeRun));
 
   test(
-    'Entity value and the denied word are hidden, the allowed word and the rest stay, the entered text is emptied',
-    { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/175/' } },
+    'the output hides the entity and the denied word, shows the allowed word and the rest of the text, and the entered text is cleared',
+    { annotation: { type: 'KIWI TEST CASE', description: 'https://monitooring.test.buerokratt.ee/case/175' } },
     async ({ anonymizerPage }) => {
-      const email = createEmail('entity');
-      const allowedWord = createAnonymizerWord('allowed');
-      const deniedWord = createAnonymizerWord('denied');
-      const randomWord = createAnonymizerWord('random');
+      const settings = initialSettings[0].settings;
 
-      const textToAnonymize = [
-        `Write to ${email}.`,
-        `The word ${deniedWord} is denied, ${allowedWord} is allowed and ${randomWord} is nothing at all.`,
-      ].join(' ');
+      const [list1, list2] = ANONYMIZER_WORD_LISTS;
+      const word1 = newWord('1');
+      const word2 = newWord('2');
+      const word3 = newWord('3');
+      const email = newEmail();
 
-      await anonymizerPage.open();
-
-      const domain = await test.step('The settings are opened on the first domain offered', () =>
-        anonymizerPage.selectFirstDomain());
-
-      const settingsBefore = await anonymizerPage.readSettings();
-
-      await test.step("The domain's current settings are saved to be restored later", async () => {
-        settingsBeforeRun = [{ domainName: domain, settings: settingsBefore }];
+      await test.step('the settings are updated with "Replace" approach, "EMAIL_ADDRESS" entity, and the words', async () => {
+        await anonymizerPage.applySettings({
+          ...settings,
+          approach: 'Replace',
+          entities: ['EMAIL_ADDRESS'],
+          [list1]: [word1],
+          [list2]: [word2],
+        });
       });
 
-      const settings: AnonymizerSettings = {
-        ...settingsBefore,
-        approach: 'Replace',
-        entities: ['EMAIL_ADDRESS'],
-        allowlist: [allowedWord],
-        denylist: [deniedWord],
-      };
-
-      await test.step('The domain is set to replace e-mail addresses, with one word allowed and one word denied', async () => {
-        await anonymizerPage.applySettings(settings);
-        await anonymizerPage.saveSettings();
-        await anonymizerPage.assertSaveWasConfirmed();
+      await test.step('the updated settings are successfully saved', async () => {
+        await anonymizerPage.verifySave();
       });
 
-      await test.step('Anonymizing the text is confirmed on the page', async () => {
-        await anonymizerPage.anonymize(textToAnonymize);
-        await anonymizerPage.assertAnonymizationWasConfirmed();
+      await test.step('the entered text is successfully anonymized', async () => {
+        await anonymizerPage.verifyAnonymized(`Write to ${email} and mention ${word1}, ${word2} and ${word3}.`);
       });
 
-      await test.step('The output hides the address and the denied word, and keeps the allowed word and the rest of the text', async () => {
-        await anonymizerPage.assertOutputIs(
-          `Write to [EMAIL_ADDRESS]. The word [REDACTED] is denied, ${allowedWord} is allowed and ${randomWord} is nothing at all.`,
-        );
+      await test.step('the output hides the entity and the denied word, shows the allowed word and the rest of the text', async () => {
+        await anonymizerPage.verifyOutput(`Write to [EMAIL_ADDRESS] and mention ${word1}, [REDACTED] and ${word3}.`);
       });
 
-      await test.step('Clearing the testing card empties the text that was entered', async () => {
-        await anonymizerPage.clearTestingInput();
-        await anonymizerPage.assertTestingInputIsCleared();
+      await test.step('the entered text is cleared', async () => {
+        await anonymizerPage.verifyTestingInputCleared();
       });
     },
   );
 
   test(
-    'Matched value is hidden in its own form for each approach',
+    'the output hides the entity and the denied word in the form of each approach',
     { annotation: { type: 'NO KIWI TEST CASE', description: 'Extension of the anonymizer testing card coverage.' } },
     async ({ anonymizerPage }) => {
-      const email = createEmail('entity');
-      const deniedWord = createAnonymizerWord('denied');
-      const text = `mail ${email} word ${deniedWord} end`;
-      const anonymizedText: Record<AnonymizerApproach, string | RegExp> = {
-        Replace: 'mail [EMAIL_ADDRESS] word [REDACTED] end',
-        Redact: 'mail  word  end',
-        Mask: `mail xxxxxx${email.slice(6)} word <DENYLIST_MATCH> end`,
-        Hash: /^mail [0-9a-f]{64} word [0-9a-f]{64} end$/,
+      const settings = initialSettings[0].settings;
+
+      const deniedWord = newWord('denied');
+      const email = newEmail();
+      const textToAnonymize = `Write to ${email} and mention ${deniedWord}.`;
+      const output: Record<AnonymizerApproach, string | RegExp> = {
+        Replace: `Write to [EMAIL_ADDRESS] and mention [REDACTED].`,
+        Redact: `Write to  and mention .`,
+        Mask: `Write to xxxxxx${email.slice(6)} and mention <DENYLIST_MATCH>.`,
+        Hash: /^Write to [0-9a-f]{64} and mention [0-9a-f]{64}\.$/,
       };
 
-      await anonymizerPage.open();
-      const domain = await anonymizerPage.selectFirstDomain();
-
-      const settingsBefore = await anonymizerPage.readSettings();
-
-      await test.step("The domain's current settings are saved to be restored later", async () => {
-        settingsBeforeRun = [{ domainName: domain, settings: settingsBefore }];
-      });
-
-      for (const approach of ANONYMIZER_APPROACHES) {
-        await test.step(`The domain is set to "${approach}" for e-mail addresses with one word denied`, async () => {
+      const [replace, redact, mask, hash] = ANONYMIZER_APPROACHES;
+      for (const approach of [replace, redact, mask]) {
+        await test.step(`the settings are updated with "${approach}" approach, "EMAIL_ADDRESS" entity, and the denied word`, async () => {
           await anonymizerPage.applySettings({
-            ...settingsBefore,
+            ...settings,
             approach,
             entities: ['EMAIL_ADDRESS'],
             allowlist: [],
             denylist: [deniedWord],
           });
-          await anonymizerPage.saveSettings();
-          await anonymizerPage.assertSaveWasConfirmed();
         });
 
-        await test.step(`"${approach}" hides the address and the denied word in its own form`, async () => {
-          await anonymizerPage.anonymize(text);
-          await anonymizerPage.assertOutputIs(anonymizedText[approach]);
+        await test.step('the updated settings are successfully saved', async () => {
+          await anonymizerPage.verifySave();
+        });
+
+        await test.step(`the output hides the entity and the denied word in the form of the "${approach}" approach`, async () => {
+          await anonymizerPage.verifyAnonymized(textToAnonymize);
+          await anonymizerPage.verifyOutput(output[approach]);
         });
       }
+
+      await test.step(`the settings are updated with "${hash}" approach, "EMAIL_ADDRESS" entity, and the denied word`, async () => {
+        await anonymizerPage.applySettings({
+          ...settings,
+          approach: hash,
+          entities: ['EMAIL_ADDRESS'],
+          allowlist: [],
+          denylist: [deniedWord],
+        });
+      });
+
+      await test.step('the updated settings are successfully saved', async () => {
+        await anonymizerPage.verifySave();
+      });
+
+      await test.step(`the output hides the entity and the denied word in the form of the "${hash}" approach`, async () => {
+        await anonymizerPage.verifyAnonymized(textToAnonymize);
+        await anonymizerPage.verifyOutput(output[hash]);
+      });
     },
   );
 
   test(
-    'Entity value is kept when allowlisted and hidden when it is not',
+    'the output hides the entity and shows the allowed entity',
     { annotation: { type: 'NO KIWI TEST CASE', description: 'Extension of the anonymizer testing card coverage.' } },
     async ({ anonymizerPage }) => {
-      const email = createEmail('entity');
-      const allowedEmail = createEmail('allowed');
+      const settings = initialSettings[0].settings;
 
-      await anonymizerPage.open();
-      const domain = await anonymizerPage.selectFirstDomain();
+      const [list1, list2] = ANONYMIZER_WORD_LISTS;
+      const email1 = newEmail('1');
+      const email2 = newEmail('2');
 
-      const settingsBefore = await anonymizerPage.readSettings();
-
-      await test.step("The domain's current settings are saved to be restored later", async () => {
-        settingsBeforeRun = [{ domainName: domain, settings: settingsBefore }];
-      });
-
-      await test.step('The domain is set to replace e-mail addresses with one address allowed', async () => {
+      await test.step('the settings are updated with "Replace" approach, "EMAIL_ADDRESS" entity, and the allowed entity', async () => {
         await anonymizerPage.applySettings({
-          ...settingsBefore,
+          ...settings,
           approach: 'Replace',
           entities: ['EMAIL_ADDRESS'],
-          allowlist: [allowedEmail],
-          denylist: [],
+          [list1]: [email2],
+          [list2]: [],
         });
-        await anonymizerPage.saveSettings();
-        await anonymizerPage.assertSaveWasConfirmed();
       });
 
-      await test.step('The allowed address is kept and the other one is replaced', async () => {
-        await anonymizerPage.anonymize(`Write to ${email} or to ${allowedEmail}.`);
-        await anonymizerPage.assertOutputIs(`Write to [EMAIL_ADDRESS] or to ${allowedEmail}.`);
+      await test.step('the updated settings are successfully saved', async () => {
+        await anonymizerPage.verifySave();
+      });
+
+      await test.step('the entered text is successfully anonymized', async () => {
+        await anonymizerPage.verifyAnonymized(`Write to ${email1} and to ${email2}.`);
+      });
+
+      await test.step('the output hides the entity and shows the allowed entity', async () => {
+        await anonymizerPage.verifyOutput(`Write to [EMAIL_ADDRESS] and to ${email2}.`);
       });
     },
   );
 
   test(
-    'Denied word wins over the entity and the allowlist, only a whole word is hidden and in any case',
+    'the output hides the denied entity and the denied word in both cases, and shows the allowed entity and the longer word',
     { annotation: { type: 'NO KIWI TEST CASE', description: 'Extension of the anonymizer testing card coverage.' } },
     async ({ anonymizerPage }) => {
-      const allowedEmail = createEmail('allowed');
-      const allowedAndDeniedEmail = createEmail('both');
-      const deniedWord = createAnonymizerWord('denied');
-      const redacted = '[REDACTED]';
+      const settings = initialSettings[0].settings;
 
-      await anonymizerPage.open();
-      const domain = await anonymizerPage.selectFirstDomain();
+      const email1 = newEmail('1');
+      const email2 = newEmail('2');
+      const word = newWord('word');
 
-      const settingsBefore = await anonymizerPage.readSettings();
-
-      await test.step("The domain's current settings are saved to be restored later", async () => {
-        settingsBeforeRun = [{ domainName: domain, settings: settingsBefore }];
-      });
-
-      await test.step('The domain allows two addresses and denies one of them and a word', async () => {
+      await test.step('the settings are updated with "Replace" approach, "EMAIL_ADDRESS" entity, the allowed entities, and the denied entity and word', async () => {
         await anonymizerPage.applySettings({
-          ...settingsBefore,
+          ...settings,
           approach: 'Replace',
           entities: ['EMAIL_ADDRESS'],
-          allowlist: [allowedEmail, allowedAndDeniedEmail],
-          denylist: [allowedAndDeniedEmail, deniedWord],
+          [ANONYMIZER_WORD_LISTS[0]]: [email1, email2],
+          [ANONYMIZER_WORD_LISTS[1]]: [email2, word],
         });
-        await anonymizerPage.saveSettings();
-        await anonymizerPage.assertSaveWasConfirmed();
       });
 
-      await test.step('The output hides what is denied and keeps the rest', async () => {
-        await anonymizerPage.anonymize(
-          `a ${allowedEmail} b ${allowedAndDeniedEmail} c ${deniedWord} d ${deniedWord.toUpperCase()} e x${deniedWord} f`,
+      await test.step('the updated settings are successfully saved', async () => {
+        await anonymizerPage.verifySave();
+      });
+
+      await test.step('the entered text is successfully anonymized', async () => {
+        await anonymizerPage.verifyAnonymized(
+          `Write to ${email1}, to ${email2}, and mention ${word}, ${word.toUpperCase()} and x${word}.`,
         );
-        await anonymizerPage.assertOutputIs(
-          `a ${allowedEmail} b ${redacted} c ${redacted} d ${redacted} e x${deniedWord} f`,
+      });
+
+      await test.step('the output hides the denied entity and the denied word in both cases, and shows the allowed entity and the longer word', async () => {
+        await anonymizerPage.verifyOutput(
+          `Write to ${email1}, to [REDACTED], and mention [REDACTED], [REDACTED] and x${word}.`,
         );
       });
     },
   );
-});
-
-test.describe('[administration] [functional] Anonymizer settings are copied from one domain to another', () => {
-  let settingsBeforeRun: AnonymizerDomainSnapshot[] | undefined;
-
-  test.beforeEach(() => {
-    settingsBeforeRun = undefined;
-  });
-
-  test.afterEach(anonymizerCleanup(() => settingsBeforeRun));
 
   test(
-    'The target domain is confirmed and comes back holding the settings of the source',
-    { annotation: { type: 'kiwi case', description: 'https://monitooring.test.buerokratt.ee/case/173/' } },
+    'the settings copied from domain one are stored on domain two',
+    { annotation: { type: 'KIWI TEST CASE', description: 'https://monitooring.test.buerokratt.ee/case/173' } },
     async ({ anonymizerPage }) => {
-      await anonymizerPage.open();
+      expect(initialSettings.length, 'second domain is required to test this').toBeGreaterThan(1);
 
-      const domains = await anonymizerPage.domainNames();
-      expect(domains.length, 'Copying settings is only offered where a second domain exists').toBeGreaterThan(1);
+      const [domain1, domain2] = initialSettings;
+      const settings1: AnonymizerSettings = { ...domain1.settings, allowlist: [newWord('1')] };
+      expect(domain2.settings).not.toEqual(settings1);
 
-      const [source, target] = domains;
-
-      const [sourceBefore, targetBefore] = await anonymizerPage.snapshotSettings([source, target]);
-
-      await test.step("The domains' current settings are saved to be restored later", async () => {
-        settingsBeforeRun = [sourceBefore, targetBefore];
+      await test.step('the settings for domain one are updated with a new word', async () => {
+        await anonymizerPage.selectDomain(domain1.domainName);
+        await anonymizerPage.applySettings(settings1);
       });
 
-      const settings: AnonymizerSettings = {
-        approach: 'Replace',
-        entities: ['EMAIL_ADDRESS'],
-        allowlist: [createAnonymizerWord('allow')],
-        denylist: [createAnonymizerWord('deny')],
-        anonymizationBeforeLlm: sourceBefore.settings.anonymizationBeforeLlm,
-        recordAnonymously: sourceBefore.settings.recordAnonymously,
-      };
-
-      await test.step('The source domain is given settings the target does not have', async () => {
-        await anonymizerPage.selectDomain(source);
-        await anonymizerPage.applySettings(settings);
-        await anonymizerPage.saveSettings();
-        await anonymizerPage.assertSaveWasConfirmed();
-
-        expect(
-          targetBefore.settings,
-          `"${target}" already holds the settings that are about to be copied onto it`,
-        ).not.toEqual(settings);
+      await test.step('the updated settings for domain one are successfully saved', async () => {
+        await anonymizerPage.verifySave();
       });
 
-      await test.step(`Copying them onto "${target}" reports the settings went through`, async () => {
-        await anonymizerPage.copySettingsTo(target);
-        await anonymizerPage.assertSaveWasConfirmed();
+      await test.step('the settings are successfully copied onto domain two', async () => {
+        await anonymizerPage.verifyCopy(domain2.domainName);
       });
 
-      await test.step('The target domain comes back with the settings of the source', async () => {
-        await anonymizerPage.selectDomain(target);
-        await anonymizerPage.assertSettingsStored(settings);
+      await test.step('the page shows the copied settings on domain two', async () => {
+        await anonymizerPage.selectDomain(domain2.domainName);
+        await anonymizerPage.verifySettingsStored(settings1);
       });
     },
   );

@@ -353,7 +353,7 @@ export class UsersPage {
   }
 
   async confirmAddUser(): Promise<void> {
-    await this.toasts.markShown();
+    await this.toasts.markDisplayed();
     await this.buttonConfirmAddUser.click();
   }
 
@@ -362,7 +362,7 @@ export class UsersPage {
   }
 
   async assertUserAddedConfirmed(): Promise<void> {
-    await this.toasts.expectNewShown('New user added', 'Adding the user did not raise a new notification');
+    await this.toasts.verifyNewDisplayed({ text: 'New user added' });
   }
 
   async fillUserField(label: string, value: string): Promise<void> {
@@ -382,10 +382,7 @@ export class UsersPage {
   }
 
   async assertUserExistsReported(): Promise<void> {
-    await this.toasts.expectNewShown(
-      'User Exists',
-      'Adding a user under a taken ID code did not raise a new "User Exists" notification',
-    );
+    await this.toasts.verifyNewDisplayed({ text: 'User Exists' });
   }
 
   async assertUserNotListed(name: string): Promise<void> {
@@ -434,12 +431,12 @@ export class UsersPage {
   }
 
   async confirmDeleteUser(): Promise<void> {
-    await this.toasts.markShown();
+    await this.toasts.markDisplayed();
     await this.buttonConfirmDeleteUser.click();
   }
 
   async assertUserDeletedConfirmed(): Promise<void> {
-    await this.toasts.expectNewShown('User deleted', 'Deleting the user did not raise a new notification');
+    await this.toasts.verifyNewDisplayed({ text: 'User deleted' });
   }
 
   async readUserRow(personalCode: string): Promise<UserRow> {
@@ -524,7 +521,7 @@ export class UsersPage {
   }
 
   async confirmEditUser(): Promise<void> {
-    await this.toasts.markShown();
+    await this.toasts.markDisplayed();
     await this.buttonConfirmEditUser.click();
   }
 
@@ -533,6 +530,6 @@ export class UsersPage {
   }
 
   async assertUserUpdatedConfirmed(): Promise<void> {
-    await this.toasts.expectNewShown('User updated', 'Saving the user did not raise a new notification');
+    await this.toasts.verifyNewDisplayed({ text: 'User updated' });
   }
 }
