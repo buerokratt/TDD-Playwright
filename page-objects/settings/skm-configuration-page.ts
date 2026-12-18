@@ -1,13 +1,6 @@
 import { expect, Locator, Page, Response } from '@playwright/test';
 
-import {
-  assertTooltipIsOffered,
-  CopyToDomainModal,
-  DomainTabs,
-  isSwitchOn,
-  setSwitch,
-  Toasts,
-} from '@page-objects/common';
+import { CopyToDomainModal, DomainTabs, isSwitchOn, setSwitch, Toasts, Tooltip } from '@page-objects/common';
 import { ACTION_TIMEOUT, SKM_CONFIG_PATH, SKM_FIELDS, SKM_TRANSFER_PATH } from '@utils/constants';
 import { URLS } from '@utils/env';
 import { RouteReadyOptions, SkmFormSettings, SkmSavedCredentials, StoredSkmSettings } from '@utils/interfaces';
@@ -27,6 +20,7 @@ export class SkmConfigurationPage {
   private readonly noteClientSecretSaved: Locator;
 
   private readonly buttonSave: Locator;
+  private readonly tooltip: Tooltip;
   private readonly toasts: Toasts;
 
   constructor(page: Page) {
@@ -52,6 +46,7 @@ export class SkmConfigurationPage {
     );
 
     this.buttonSave = this.page.getByRole('button', { name: 'Save', exact: true });
+    this.tooltip = new Tooltip(this.page);
     this.toasts = new Toasts(this.page);
   }
 
@@ -73,11 +68,11 @@ export class SkmConfigurationPage {
   }
 
   async assertDomainTabsAreShown(): Promise<void> {
-    await this.domainTabs.assertAreShown();
+    await this.domainTabs.verifyDisplayed();
   }
 
   async domainNames(): Promise<string[]> {
-    return this.domainTabs.names();
+    return this.domainTabs.getNames();
   }
 
   async selectDomain(domain: string): Promise<void> {
@@ -121,12 +116,12 @@ export class SkmConfigurationPage {
   }
 
   async copySettingsTo(domainName: string): Promise<void> {
-    await this.toasts.markShown();
+    await this.toasts.markDisplayed();
     await this.copyToDomain.copyTo(domainName);
   }
 
   async assertSaveWasConfirmed(): Promise<void> {
-    await this.toasts.expectNewShown('Updated Successfully', 'Saving the SKM settings raised no notification');
+    await this.toasts.verifyNewDisplayed({ text: 'Updated Successfully' });
   }
 
   async assertControlsAreShown(): Promise<void> {
@@ -151,7 +146,7 @@ export class SkmConfigurationPage {
   }
 
   async saveSettings(): Promise<void> {
-    await this.toasts.markShown();
+    await this.toasts.markDisplayed();
     await this.buttonSave.click();
   }
 
@@ -217,11 +212,9 @@ export class SkmConfigurationPage {
   }
 
   private async assertTooltipIsOfferedFor(label: string): Promise<void> {
-    await assertTooltipIsOffered(
-      this.page,
-      this.fieldRow(label).locator(':scope > span[data-state]'),
-      `"${label}" field`,
-    );
+    await this.tooltip.verifyDisplayedFromIcon({
+      icon: this.fieldRow(label).locator(':scope > span[data-state]'),
+    });
   }
 
   private async settingsLoaded({ timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<Response> {

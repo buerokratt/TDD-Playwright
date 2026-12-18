@@ -114,14 +114,13 @@ export async function waitForDeleteConversationsReady(
   ).toBeVisible({ timeout });
 }
 
-export async function waitForAnonymizerReady(
-  page: Page,
-  { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {},
-): Promise<void> {
-  await expect(
-    page.getByRole('heading', { name: 'Anonymizer Settings', exact: true }),
-    'Anonymizer never rendered its heading',
-  ).toBeVisible({ timeout });
+export async function waitForAnonymizerReady(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Anonymizer Settings', exact: true })).toBeVisible({
+    timeout: ACTION_TIMEOUT,
+  });
+  await expect(page.getByRole('heading', { name: 'Anonymizer Testing', exact: true })).toBeVisible({
+    timeout: ACTION_TIMEOUT,
+  });
 }
 
 export async function waitForMultiDomainsReady(page: Page): Promise<void> {

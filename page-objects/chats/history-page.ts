@@ -138,24 +138,15 @@ export class HistoryPage {
   }
 
   async assertThemeWasSaved(): Promise<void> {
-    await this.toasts.expectNewShown(
-      'Theme selection has been saved.',
-      'The conversation raised no "Theme selection has been saved." notification',
-    );
+    await this.toasts.verifyNewDisplayed({ text: 'Theme selection has been saved.' });
   }
 
   async assertResponseQualityWasSaved(): Promise<void> {
-    await this.toasts.expectNewShown(
-      'Response quality selection has been saved.',
-      'The conversation raised no "Response quality selection has been saved." notification',
-    );
+    await this.toasts.verifyNewDisplayed({ text: 'Response quality selection has been saved.' });
   }
 
   async assertFollowUpActionWasSaved(): Promise<void> {
-    await this.toasts.expectNewShown(
-      'Follow-up action selection has been saved.',
-      'The conversation raised no "Follow-up action selection has been saved." notification',
-    );
+    await this.toasts.verifyNewDisplayed({ text: 'Follow-up action selection has been saved.' });
   }
 
   async readAnalysisSelections(): Promise<ConversationAnalysis> {
@@ -275,7 +266,7 @@ export class HistoryPage {
       { timeout },
     );
 
-    await this.toasts.markShown();
+    await this.toasts.markDisplayed();
     await select
       .locator('.select__options li')
       .filter({ has: this.page.getByText(value, { exact: true }) })

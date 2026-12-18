@@ -1,13 +1,6 @@
 import { APIResponse, expect, Locator, Page, Response, test } from '@playwright/test';
 
-import {
-  assertTooltipIsOffered,
-  CopyToDomainModal,
-  DomainTabs,
-  isSwitchOn,
-  setSwitch,
-  Toasts,
-} from '@page-objects/common';
+import { CopyToDomainModal, DomainTabs, isSwitchOn, setSwitch, Toasts, Tooltip } from '@page-objects/common';
 import {
   ACTION_TIMEOUT,
   CSA_ACTIVITY_URL,
@@ -57,6 +50,7 @@ export class OfficeOpeningHoursPage {
   private readonly textareaBotCannotAnswerMessage: Locator;
 
   private readonly buttonSave: Locator;
+  private readonly tooltip: Tooltip;
   private readonly toasts: Toasts;
 
   constructor(page: Page) {
@@ -118,6 +112,7 @@ export class OfficeOpeningHoursPage {
     });
 
     this.buttonSave = this.page.locator('main').getByRole('button', { name: 'Save', exact: true });
+    this.tooltip = new Tooltip(this.page);
     this.toasts = new Toasts(this.page);
   }
 
@@ -143,7 +138,7 @@ export class OfficeOpeningHoursPage {
   }
 
   async assertDomainTabsAreShown(): Promise<void> {
-    await this.domainTabs.assertAreShown();
+    await this.domainTabs.verifyDisplayed();
   }
 
   async assertCopyToDomainIsOffered(): Promise<void> {
@@ -218,14 +213,14 @@ export class OfficeOpeningHoursPage {
   }
 
   async selectDomain(domain: string, { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {}): Promise<void> {
-    if (await this.domainTabs.isActive(domain, { timeout })) {
+    if (await this.domainTabs.isActive(domain)) {
       return;
     }
 
     const domainId = await this.domainId(domain);
     const settingsLoaded = this.settingsLoaded(domainId, { timeout });
 
-    await this.domainTabs.select(domain, { timeout });
+    await this.domainTabs.select(domain);
     await settingsLoaded;
     await expect(this.switchUseCustomerService, `"${domain}" never rendered its opening hours`).toBeVisible({
       timeout,
@@ -233,12 +228,12 @@ export class OfficeOpeningHoursPage {
   }
 
   async saveSettings(): Promise<void> {
-    await this.toasts.markShown();
+    await this.toasts.markDisplayed();
     await this.buttonSave.click();
   }
 
   async copySettingsTo(domain: string): Promise<void> {
-    await this.toasts.markShown();
+    await this.toasts.markDisplayed();
     await this.copyToDomain.copyTo(domain);
   }
 
@@ -270,7 +265,7 @@ export class OfficeOpeningHoursPage {
   }
 
   async assertSaveWasConfirmed(): Promise<void> {
-    await this.toasts.expectNewShown('Updated Successfully', 'Updating the opening hours raised no new notification');
+    await this.toasts.verifyNewDisplayed({ text: 'Updated Successfully' });
   }
 
   private async settingsLoaded(
@@ -461,15 +456,15 @@ export class OfficeOpeningHoursPage {
 
   private async assertToggleIsShown(toggle: Locator, describedAs: string): Promise<void> {
     await expect(toggle, `The page offers no ${describedAs}`).toBeVisible();
-    await this.assertTooltipIsOfferedFor(toggle, describedAs);
+    await this.assertTooltipIsOfferedFor(toggle);
   }
 
   private async assertMessageFieldIsShown(field: Locator, describedAs: string): Promise<void> {
     await expect(field, `The ${describedAs} field is missing`).toBeVisible();
-    await this.assertTooltipIsOfferedFor(field, describedAs);
+    await this.assertTooltipIsOfferedFor(field);
   }
 
-  private async assertTooltipIsOfferedFor(control: Locator, describedAs: string): Promise<void> {
+  private async assertTooltipIsOfferedFor(control: Locator): Promise<void> {
     const trigger = this.page
       .locator('main .switch, main .track')
       .filter({ has: control })
@@ -477,6 +472,6 @@ export class OfficeOpeningHoursPage {
       .locator('span[data-state="closed"]')
       .first();
 
-    await assertTooltipIsOffered(this.page, trigger, describedAs);
+    await this.tooltip.verifyDisplayedFromIcon({ icon: trigger });
   }
 }

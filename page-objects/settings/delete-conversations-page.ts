@@ -322,12 +322,12 @@ export class DeleteConversationsPage {
   }
 
   async saveSettings(): Promise<void> {
-    await this.toasts.markShown();
+    await this.toasts.markDisplayed();
     await this.buttonSave.click();
   }
 
   async assertSaveWasConfirmed(): Promise<void> {
-    await this.toasts.expectNewShown('Updated Successfully', 'Saving the deletion rules raised no notification');
+    await this.toasts.verifyNewDisplayed({ text: 'Updated Successfully' });
   }
 
   async assertStoredSettings(expected: DeleteConversationsSettings): Promise<void> {

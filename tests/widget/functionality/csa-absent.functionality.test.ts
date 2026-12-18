@@ -6,7 +6,7 @@ import {
   MALFORMED_CONTACT_PHONE,
 } from '@utils/constants';
 import { URLS } from '@utils/env';
-import { createEmail } from '@utils/test-data';
+import { newEmail } from '@utils/test-data';
 
 test.describe(
   '[widget] [functional] The operator-absence prompt lets the customer close or continue the chat',
@@ -155,7 +155,7 @@ test.describe(
 
           await test.step('Submit with a valid e-mail shuts the chat window', async () => {
             pendingChatId = await widgetPage.chatId();
-            await widgetPage.submitContactForm({ email: createEmail() });
+            await widgetPage.submitContactForm({ email: newEmail() });
             await widgetPage.expectChatWindowClosed();
           });
         });

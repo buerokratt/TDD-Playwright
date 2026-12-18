@@ -6,7 +6,7 @@ import {
   OUTSIDE_WORKING_HOURS_WITHOUT_CONTACTS,
 } from '@utils/constants';
 import { URLS } from '@utils/env';
-import { createEmail } from '@utils/test-data';
+import { newEmail } from '@utils/test-data';
 
 test.describe(
   '[widget] [functional] The outside-working-hours prompt lets the customer close or continue the chat',
@@ -144,7 +144,7 @@ test.describe(
 
         await test.step('Submit with a valid e-mail shuts the chat window', async () => {
           pendingChatId = await widgetPage.chatId();
-          await widgetPage.submitContactForm({ email: createEmail() });
+          await widgetPage.submitContactForm({ email: newEmail() });
           await widgetPage.expectChatWindowClosed();
         });
       });

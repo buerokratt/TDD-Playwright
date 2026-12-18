@@ -3,4 +3,4 @@ export * from './domain-tabs';
 export * from './paginated-data-table';
 export * from './switches';
 export * from './toasts';
-export * from './tooltips';
+export * from './tooltip';

@@ -17,6 +17,7 @@ export class MultiDomainsPage {
   private readonly domainRows: Locator;
   private readonly addNewButton: Locator;
   private readonly saveButton: Locator;
+
   private readonly toasts: Toasts;
 
   constructor(page: Page) {
@@ -25,6 +26,7 @@ export class MultiDomainsPage {
     this.domainRows = this.page.locator('main .card__body > .track');
     this.addNewButton = this.page.getByRole('button', { name: 'Add new', exact: true });
     this.saveButton = this.page.getByRole('button', { name: 'Save', exact: true });
+
     this.toasts = new Toasts(this.page);
   }
 
@@ -33,7 +35,7 @@ export class MultiDomainsPage {
     await this.waitForReady();
   }
 
-  async expectPageComplete(): Promise<void> {
+  async verifyPageComplete(): Promise<void> {
     const numberOfDomains = await this.numberOfDomains();
     for (let index = 0; index < numberOfDomains; index++) {
       const domainRow = this.domainRows.nth(index);
@@ -47,27 +49,32 @@ export class MultiDomainsPage {
     await expect(this.saveButton).toBeVisible();
   }
 
-  async addNewDomain(domain: DomainEntry): Promise<void> {
+  async addDomain(domain: DomainEntry): Promise<void> {
     const numberOfDomains = await this.numberOfDomains();
 
     await this.addNewButton.click();
     await expect(this.domainRows).toHaveCount(numberOfDomains + 1);
-    await this.fillDomainRow(this.domainRows.last(), domain);
+
+    const domainRow = this.domainRows.nth(numberOfDomains);
+    await domainRow.locator(DOMAIN_NAME_INPUT).fill(domain.name);
+    await domainRow.locator(DOMAIN_URL_INPUT).fill(domain.url);
   }
 
-  async updateExistingDomain(current: DomainEntry, next: DomainEntry): Promise<void> {
+  async updateDomain(current: DomainEntry, next: DomainEntry): Promise<void> {
     const domainRow = await this.domainRowWith('name', current.name);
-    await this.fillDomainRow(domainRow, next);
+
+    await domainRow.locator(DOMAIN_NAME_INPUT).fill(next.name);
+    await domainRow.locator(DOMAIN_URL_INPUT).fill(next.url);
   }
 
-  async deleteExistingDomain(domain: DomainEntry): Promise<void> {
+  async deleteDomain(domain: DomainEntry): Promise<void> {
     const numberOfDomains = await this.numberOfDomains();
 
     await (await this.domainRowWith('name', domain.name)).locator(DELETE_BUTTON).click();
     await expect(this.domainRows).toHaveCount(numberOfDomains - 1);
   }
 
-  async deleteDomainsUntilOneRemains(): Promise<void> {
+  async deleteDomainsButOne(): Promise<void> {
     const numberOfDomains = await this.numberOfDomains();
     for (let left = numberOfDomains; left > 1; left--) {
       await this.domainRows.last().locator(DELETE_BUTTON).click();
@@ -75,22 +82,24 @@ export class MultiDomainsPage {
     }
   }
 
-  async expectDeleteIsDisabled(): Promise<void> {
+  async verifyDeleteIsDisabled(): Promise<void> {
     await expect(this.domainRows.locator(DELETE_BUTTON)).toBeDisabled();
     await expect(this.domainRows).toHaveCount(1);
   }
 
-  async markShownToastsAndSave(): Promise<void> {
-    await this.toasts.markShown();
+  async markDisplayedToastsAndSave(): Promise<void> {
+    await this.toasts.markDisplayed();
     await this.saveButton.click();
   }
 
-  async expectSaveSucceeded(): Promise<void> {
-    await this.markShownToastsAndSave();
-    await this.toasts.expectNewShown('Updated Successfully', 'Saving the domains raised no notification');
+  async verifySave(): Promise<void> {
+    await this.markDisplayedToastsAndSave();
+    await this.toasts.verifyNewDisplayed({
+      text: 'Updated Successfully',
+    });
   }
 
-  async expectDomainNotListed({ name }: DomainEntry): Promise<void> {
+  async verifyDomainNotListed({ name }: DomainEntry): Promise<void> {
     await expect
       .poll(async () => (await this.listedDomains()).filter((domain) => domain.name === name), {
         timeout: ACTION_TIMEOUT,
@@ -98,12 +107,12 @@ export class MultiDomainsPage {
       .toEqual([]);
   }
 
-  async expectDomainsListed(domains: WidgetDomain[]): Promise<void> {
-    for (const { name, url } of domains) await this.expectDomainListed({ name, url });
+  async verifyDomainsListed(domains: WidgetDomain[]): Promise<void> {
+    for (const { name, url } of domains) await this.verifyDomainListed({ name, url });
     expect(await this.listedDomains()).toHaveLength(domains.length);
   }
 
-  async expectDomainListed(domain: DomainEntry): Promise<void> {
+  async verifyDomainListed(domain: DomainEntry): Promise<void> {
     await expect
       .poll(async () => (await this.listedDomains()).filter(({ name }) => name === domain.name), {
         timeout: ACTION_TIMEOUT,
@@ -111,15 +120,15 @@ export class MultiDomainsPage {
       .toEqual([domain]);
   }
 
-  async expectLastRowWithMessage(message: string): Promise<void> {
+  async verifyLastRowWithMessage(message: string): Promise<void> {
     await expect(this.domainRows.last().getByText(message, { exact: true })).toBeVisible();
   }
 
-  async expectRowWithMessage(field: 'name' | 'url', value: string, message: string): Promise<void> {
+  async verifyRowWithMessage(field: 'name' | 'url', value: string, message: string): Promise<void> {
     await expect((await this.domainRowWith(field, value)).getByText(message, { exact: true })).toBeVisible();
   }
 
-  async expectNothingSaved(whileSaving: () => Promise<void>): Promise<void> {
+  async verifyNothingSaved(whileSaving: () => Promise<void>): Promise<void> {
     const sent: (string | null)[] = [];
     const onDomainPost = (request: Request): void => {
       if (request.method() === 'POST' && request.url().includes(WIDGET_DOMAINS_PATH)) sent.push(request.postData());
@@ -140,7 +149,7 @@ export class MultiDomainsPage {
     return this.domainRows.count();
   }
 
-  private listedDomains(): Promise<DomainEntry[]> {
+  private async listedDomains(): Promise<DomainEntry[]> {
     return this.domainRows.evaluateAll(
       (rows, [nameField, urlField]) => {
         const field = (row: Element, field: string) => row.querySelector<HTMLInputElement>(field)?.value ?? '';
@@ -156,11 +165,6 @@ export class MultiDomainsPage {
     expect(found).toHaveLength(1);
 
     return this.domainRows.nth(listedDomains.indexOf(found[0]));
-  }
-
-  private async fillDomainRow(row: Locator, { name, url }: DomainEntry): Promise<void> {
-    await row.locator(DOMAIN_NAME_INPUT).fill(name);
-    await row.locator(DOMAIN_URL_INPUT).fill(url);
   }
 
   private async waitForReady(): Promise<void> {
