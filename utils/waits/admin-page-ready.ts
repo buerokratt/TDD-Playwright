@@ -44,6 +44,20 @@ export async function waitForHistoryReady(
   ).toBeVisible({ timeout });
 }
 
+export async function waitForAnalyticsOverviewReady(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible({
+    timeout: ACTION_TIMEOUT,
+  });
+}
+
+export async function waitForAnalyticsChatsReady(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Chats', exact: true })).toBeVisible({ timeout: ACTION_TIMEOUT });
+}
+
+export async function waitForAnalyticsFeedbackReady(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Feedback', exact: true })).toBeVisible({ timeout: ACTION_TIMEOUT });
+}
+
 export async function waitForUsersReady(
   page: Page,
   { timeout = ACTION_TIMEOUT }: RouteReadyOptions = {},
@@ -57,6 +71,34 @@ export async function waitForUsersReady(
     page.locator('main').getByRole('table').locator('tbody tr').first(),
     'Users rendered its heading but never received a user',
   ).toBeVisible({ timeout });
+}
+
+export async function waitForChatbotSettingsReady(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible({ timeout: ACTION_TIMEOUT });
+}
+
+export async function waitForChatbotWelcomeMessageReady(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Welcome Message', exact: true })).toBeVisible({
+    timeout: ACTION_TIMEOUT,
+  });
+}
+
+export async function waitForChatbotAppearanceAndBehaviorReady(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Appearance and behavior', exact: true })).toBeVisible({
+    timeout: ACTION_TIMEOUT,
+  });
+}
+
+export async function waitForChatbotEmergencyNoticesReady(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Emergency notices', exact: true })).toBeVisible({
+    timeout: ACTION_TIMEOUT,
+  });
+}
+
+export async function waitForChatbotFeedbackReady(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Feedback', exact: true })).toBeVisible({
+    timeout: ACTION_TIMEOUT,
+  });
 }
 
 export async function waitForChatAnalysisReady(
