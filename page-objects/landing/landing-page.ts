@@ -1,6 +1,5 @@
 import { Page } from '@playwright/test';
 
-import { URLS } from '@utils/env';
 import { RouteReadyOptions } from '@utils/interfaces';
 import { waitForLandingReady } from '@utils/waits';
 
@@ -12,7 +11,7 @@ export class LandingPage {
   }
 
   async open(): Promise<void> {
-    await this.page.goto(URLS.admin + 'chat/landing');
+    await this.page.goto('chat/landing');
     await this.waitForReady();
   }
 

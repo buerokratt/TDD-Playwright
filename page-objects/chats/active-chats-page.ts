@@ -5,10 +5,6 @@ import { chatMarkerPhrase } from '@utils/test-data';
 
 import { ChatsPage } from './chats-page';
 
-/**
- * "Conversations" → "Active": the chats this operator has taken over, and the transcript they
- * talk to the customer through.
- */
 export class ActiveChatsPage extends ChatsPage {
   private readonly listActiveChats: Locator;
   private readonly buttonEndChat: Locator;
@@ -27,6 +23,11 @@ export class ActiveChatsPage extends ChatsPage {
 
     this.transcript = this.page.locator('.active-chat__group-wrapper');
     this.customerMessages = this.transcript.locator('.active-chat__group--end-user');
+  }
+
+  async open(): Promise<void> {
+    await this.page.goto('chat/active');
+    await this.waitForReady();
   }
 
   async expectChatIsActive(): Promise<void> {

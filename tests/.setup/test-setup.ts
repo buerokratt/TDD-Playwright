@@ -1,7 +1,16 @@
 import { expect, test as playwright } from '@playwright/test';
 
+import {
+  ChatbotAppearanceAndBehaviorPage,
+  ChatbotEmergencyNoticesPage,
+  ChatbotFeedbackPage,
+  ChatbotSettingsPage,
+  ChatbotWelcomeMessagePage,
+} from '@page-objects/administration';
+import { AnalyticsChatsPage, AnalyticsFeedbackPage, AnalyticsOverviewPage } from '@page-objects/analytics';
 import { ActiveChatsPage, HistoryPage, PendingChatsPage, UnansweredChatsPage } from '@page-objects/chats';
-import { Header, SideMenu } from '@page-objects/menu';
+import { LandingPage } from '@page-objects/landing';
+import { Header, SideMenu } from '@page-objects/layout';
 import {
   AnonymizerPage,
   ChatAnalysisPage,
@@ -25,11 +34,20 @@ export const test = playwright.extend<AdminFixtures & CustomerFixtures>({
   },
   header: async ({ page }, use) => use(new Header(page)),
   sideMenu: async ({ page }, use) => use(new SideMenu(page)),
+  landingPage: async ({ page }, use) => use(new LandingPage(page)),
   unansweredChatsPage: async ({ page }, use) => use(new UnansweredChatsPage(page)),
   activeChatsPage: async ({ page }, use) => use(new ActiveChatsPage(page)),
   pendingChatsPage: async ({ page }, use) => use(new PendingChatsPage(page)),
   historyPage: async ({ page }, use) => use(new HistoryPage(page)),
+  analyticsOverviewPage: async ({ page }, use) => use(new AnalyticsOverviewPage(page)),
+  analyticsChatsPage: async ({ page }, use) => use(new AnalyticsChatsPage(page)),
+  analyticsFeedbackPage: async ({ page }, use) => use(new AnalyticsFeedbackPage(page)),
   usersPage: async ({ page }, use) => use(new UsersPage(page)),
+  chatbotSettingsPage: async ({ page }, use) => use(new ChatbotSettingsPage(page)),
+  chatbotWelcomeMessagePage: async ({ page }, use) => use(new ChatbotWelcomeMessagePage(page)),
+  chatbotAppearanceAndBehaviorPage: async ({ page }, use) => use(new ChatbotAppearanceAndBehaviorPage(page)),
+  chatbotEmergencyNoticesPage: async ({ page }, use) => use(new ChatbotEmergencyNoticesPage(page)),
+  chatbotFeedbackPage: async ({ page }, use) => use(new ChatbotFeedbackPage(page)),
   chatAnalysisPage: async ({ page }, use) => use(new ChatAnalysisPage(page)),
   officeOpeningHoursPage: async ({ page }, use) => use(new OfficeOpeningHoursPage(page)),
   sessionLengthPage: async ({ page }, use) => use(new SessionLengthPage(page)),

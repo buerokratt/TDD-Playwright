@@ -1,7 +1,6 @@
 import { expect, Locator, Page } from '@playwright/test';
 
 import { ACTION_TIMEOUT, CHAT_END_URL } from '@utils/constants';
-import { URLS } from '@utils/env';
 
 import { ChatsPage } from './chats-page';
 
@@ -15,7 +14,7 @@ export class PendingChatsPage extends ChatsPage {
   }
 
   async open(): Promise<void> {
-    await this.page.goto(URLS.admin + 'chat/pending');
+    await this.page.goto('chat/pending');
     await this.waitForReady();
   }
 
