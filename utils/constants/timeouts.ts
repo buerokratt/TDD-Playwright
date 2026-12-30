@@ -14,6 +14,8 @@ export const TABLE_SETTLE_TIMEOUT = 5000;
 /** How long the rows of the page just left may stay on screen after the page is turned. */
 export const TABLE_PAGE_TURN_TIMEOUT = 10000;
 
+export const OVERVIEW_ANALYTICS_TIMEOUT = 90000;
+
 /** How long the widget may take to answer, whether the reply comes from the bot or an operator. */
 export const WIDGET_REPLY_TIMEOUT = 30000;
 

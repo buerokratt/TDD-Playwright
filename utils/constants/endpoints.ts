@@ -6,6 +6,14 @@ export const CSA_ACTIVITY_URL = `${URLS.api}/accounts/customer-support-activity`
 
 export const WIDGET_DATA_URL = `${URLS.api}/accounts/widget-data`;
 
+// ANALYTICS
+
+export const ANALYTICS_OVERVIEW_PREFERENCES_PATH = 'analytics/overview/preferences';
+export const ANALYTICS_OVERVIEW_DATE_PREFERENCE_UNIT_PATH = 'analytics/overview/date-preference-unit';
+export const ANALYTICS_OVERVIEW_DATE_PREFERENCE_PATH = 'analytics/overview/date-preference';
+export const ANALYTICS_OVERVIEW_BUEROKRATT_CHATS_DISTRIBUTION_PATH =
+  'analytics/feedbacks/buerokratt-chats-distribution';
+
 // CONFIGS
 
 export const CHAT_ANALYSIS_URL = `${URLS.api}/configs/chat-analysis`;

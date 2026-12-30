@@ -1,3 +1,4 @@
+export * from './analytics-data';
 export * from './anonymizer-data';
 export * from './chat-analysis-data';
 export * from './chat-data';
